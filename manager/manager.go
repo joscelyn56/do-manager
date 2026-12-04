@@ -3,15 +3,18 @@ package manager
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"time"
 
 	"github.com/digitalocean/godo"
-	"sync"
 )
+
+// newGodoClient builds the API client; tests point it at a fake API.
+var newGodoClient = godo.NewFromToken
 
 func Initialize(digitalOceanToken string, registry string, deleteCount int, waitPeriod time.Duration) RegistryManager {
 	registryManager := RegistryManager{
-		client:      godo.NewFromToken(digitalOceanToken),
+		client:      newGodoClient(digitalOceanToken),
 		registry:    registry,
 		deleteCount: deleteCount,
 		waitPeriod:  waitPeriod,
@@ -20,36 +23,17 @@ func Initialize(digitalOceanToken string, registry string, deleteCount int, wait
 	return registryManager
 }
 
-func (registryManager RegistryManager) DeleteExtraTags(ctx context.Context, repositories []Repository, tags [][]RepositoryTag) int {
-	deletedTags := 0
-
-	for i := 0; i < len(tags); i++ {
-		if int(repositories[i].TagCount) > registryManager.deleteCount {
-			extraTags := tags[i][registryManager.deleteCount:]
-			for j := 0; j < len(extraTags); j++ {
-				tagDeleted, _ := registryManager.DeleteTag(ctx, extraTags[j].Repository, extraTags[j].Tag)
-				if tagDeleted {
-					deletedTags += 1
-				}
-			}
-		}
-	}
-
-	return deletedTags
-}
-
-func (registryManager RegistryManager) DeleteTag(ctx context.Context, repository string, tagName string) (bool, error) {
+// DeleteTag deletes one tag. The manifest stays until garbage collection runs,
+// and only goes then if no other tag points at it.
+func (registryManager RegistryManager) DeleteTag(ctx context.Context, repository string, tagName string) error {
 	resp, err := registryManager.client.Registry.DeleteTag(ctx, registryManager.registry, repository, tagName)
-
 	if err != nil {
-		return false, err
+		return err
 	}
-
-	if resp.Status == "204 No Content" {
-		return true, nil
+	if resp != nil && resp.StatusCode != http.StatusNoContent && resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("unexpected response %s", resp.Status)
 	}
-
-	return false, nil
+	return nil
 }
 
 func (registryManager RegistryManager) GetActiveGarbageCollection(ctx context.Context) string {
@@ -62,150 +46,102 @@ func (registryManager RegistryManager) GetActiveGarbageCollection(ctx context.Co
 	return "Active"
 }
 
-func (registryManager RegistryManager) GetAllocatedSubscriptionMemory(ctx context.Context, subscriptionMemoryChannel chan float64, errorChannel chan error, waitGroup *sync.WaitGroup) {
-	defer waitGroup.Done()
-
-	registrySubscription, _, err := registryManager.client.Registry.GetSubscription(ctx)
-
+// GetAllocatedSubscriptionMemory returns the storage included in the registry subscription, in bytes.
+func (registryManager RegistryManager) GetAllocatedSubscriptionMemory(ctx context.Context) (float64, error) {
+	subscription, _, err := registryManager.client.Registry.GetSubscription(ctx)
 	if err != nil {
-		errorChannel <- err
-		close(subscriptionMemoryChannel)
+		return 0, err
 	}
-
-	subscription := &registrySubscription
-	tier := &((*subscription).Tier)
-
-	subscriptionMemoryChannel <- float64((*tier).IncludedStorageBytes)
-
-	close(subscriptionMemoryChannel)
+	if subscription == nil || subscription.Tier == nil {
+		return 0, nil
+	}
+	return float64(subscription.Tier.IncludedStorageBytes), nil
 }
 
-func (registryManager RegistryManager) GetRepositories(ctx context.Context, repositoryChannel chan []Repository, errorChannel chan error, waitGroup *sync.WaitGroup) {
-	defer waitGroup.Done()
-
-	options := &godo.TokenListOptions{}
-
-	var repositoryList []Repository
+// ListRepositories lists every repository in the registry.
+func (registryManager RegistryManager) ListRepositories(ctx context.Context) ([]Repository, error) {
+	options := &godo.TokenListOptions{PerPage: 100}
+	var list []Repository
 
 	for {
 		repositories, resp, err := registryManager.client.Registry.ListRepositoriesV2(ctx, registryManager.registry, options)
-
 		if err != nil {
-			fmt.Println(err)
-			errorChannel <- err
-			close(repositoryChannel)
+			return nil, fmt.Errorf("listing repositories: %w", err)
 		}
-
-		for i := 0; i < len(repositories); i++ {
-			repository := *repositories[i]
-			repositoryList = append(repositoryList, Repository{
-				repository.Name,
-				repository.RegistryName,
-				repository.TagCount})
+		for _, r := range repositories {
+			list = append(list, Repository{RegistryName: r.RegistryName, Name: r.Name, TagCount: r.TagCount})
 		}
-
-		// if we are at the last page, break out the for loop
-		if resp.Links == nil || resp.Links.IsLastPage() {
-			break
+		if resp == nil || resp.Links == nil || resp.Links.IsLastPage() {
+			return list, nil
 		}
-
-		page, err := resp.Links.CurrentPage()
-		if err != nil {
-			errorChannel <- err
+		if token, err := resp.Links.NextPageToken(); err == nil && token != "" {
+			options.Token = token
 			continue
 		}
-
-		// set the page we want for the next request
+		page, err := resp.Links.CurrentPage()
+		if err != nil {
+			return nil, fmt.Errorf("listing repositories: %w", err)
+		}
 		options.Page = page + 1
 	}
-
-	repositoryChannel <- repositoryList
-
-	close(repositoryChannel)
 }
 
-func (registryManager RegistryManager) GetRepositoryTags(ctx context.Context, repositories []Repository, totalSpaceUsed *float64, tagsChannel chan [][]RepositoryTag, errorChannel chan error, waitGroup *sync.WaitGroup) {
-	defer waitGroup.Done()
+// ListTags lists every tag of a repository.
+func (registryManager RegistryManager) ListTags(ctx context.Context, repository string) ([]RepositoryTag, error) {
+	options := &godo.ListOptions{Page: 1, PerPage: 100}
+	var list []RepositoryTag
 
-	options := &godo.ListOptions{
-		Page:    1,
-		PerPage: 10,
-	}
-
-	var TagList [][]RepositoryTag
-
-	for i := 0; i < len(repositories); i++ {
-		var TagRepository []RepositoryTag
-
-		for {
-			tags, resp, err := registryManager.client.Registry.ListRepositoryTags(ctx, registryManager.registry, repositories[i].RegistryName, options)
-
-			if err != nil {
-				errorChannel <- err
-				continue
-			}
-
-			for i := 0; i < len(tags); i++ {
-				tag := *tags[i]
-				*totalSpaceUsed = *totalSpaceUsed + float64(tag.CompressedSizeBytes)
-				TagRepository = append(TagRepository, RepositoryTag{
-					tag.RegistryName,
-					tag.Repository,
-					tag.Tag,
-					tag.ManifestDigest,
-					tag.CompressedSizeBytes,
-					tag.SizeBytes,
-					tag.UpdatedAt,
-				})
-			}
-
-			// if we are at the last page, break out the for loop
-			if resp.Links == nil || resp.Links.IsLastPage() {
-				break
-			}
-
-			page, err := resp.Links.CurrentPage()
-			if err != nil {
-				errorChannel <- err
-				continue
-			}
-
-			// set the page we want for the next request
-			options.Page = page + 1
+	for {
+		tags, resp, err := registryManager.client.Registry.ListRepositoryTags(ctx, registryManager.registry, repository, options)
+		if err != nil {
+			return nil, fmt.Errorf("listing tags of %s: %w", repository, err)
 		}
-
-		TagList = append(TagList, TagRepository)
-
-		options.Page = 1
+		for _, t := range tags {
+			list = append(list, RepositoryTag{
+				RegistryName:        t.RegistryName,
+				Repository:          t.Repository,
+				Tag:                 t.Tag,
+				ManifestDigest:      t.ManifestDigest,
+				CompressedSizeBytes: t.CompressedSizeBytes,
+				SizeBytes:           t.SizeBytes,
+				UpdatedAt:           t.UpdatedAt,
+			})
+		}
+		if resp == nil || resp.Links == nil || resp.Links.IsLastPage() {
+			return list, nil
+		}
+		page, err := resp.Links.CurrentPage()
+		if err != nil {
+			return nil, fmt.Errorf("listing tags of %s: %w", repository, err)
+		}
+		options.Page = page + 1
 	}
-
-	tagsChannel <- TagList
-
-	close(tagsChannel)
 }
 
 // HasRecentPushActivity checks if any image was pushed within the given duration.
 func (registryManager RegistryManager) HasRecentPushActivity(ctx context.Context, since time.Duration) (bool, error) {
-	options := &godo.TokenListOptions{}
-
-	repositories, _, err := registryManager.client.Registry.ListRepositoriesV2(ctx, registryManager.registry, options)
-	if err != nil {
-		return false, err
-	}
-
+	options := &godo.TokenListOptions{PerPage: 100}
 	cutoff := time.Now().Add(-since)
 
-	for _, repo := range repositories {
-		tags, _, err := registryManager.client.Registry.ListRepositoryTags(ctx, registryManager.registry, repo.Name, &godo.ListOptions{Page: 1, PerPage: 1})
+	for {
+		repositories, resp, err := registryManager.client.Registry.ListRepositoriesV2(ctx, registryManager.registry, options)
 		if err != nil {
 			return false, err
 		}
-		if len(tags) > 0 && tags[0].UpdatedAt.After(cutoff) {
-			return true, nil
+		for _, repo := range repositories {
+			if repo.LatestManifest != nil && repo.LatestManifest.UpdatedAt.After(cutoff) {
+				return true, nil
+			}
 		}
+		if resp == nil || resp.Links == nil || resp.Links.IsLastPage() {
+			return false, nil
+		}
+		token, err := resp.Links.NextPageToken()
+		if err != nil || token == "" {
+			return false, nil
+		}
+		options.Token = token
 	}
-
-	return false, nil
 }
 
 // WaitForQuietPeriod waits until no new images have been pushed for the configured

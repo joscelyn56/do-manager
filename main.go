@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"do-manager/cli"
 	"do-manager/manager"
 	"log"
 	"os"
@@ -9,7 +10,13 @@ import (
 	"time"
 )
 
+// With arguments, main runs the command line (see `go run . help`).
+// Without arguments, it runs one cleanup configured by environment variables.
 func main() {
+	if len(os.Args) > 1 {
+		os.Exit(cli.Main(os.Args[1:]))
+	}
+
 	ctx := context.TODO()
 	digitalOceanToken, tokenFound := os.LookupEnv("DIGITALOCEAN_TOKEN")
 	registry, registryFound := os.LookupEnv("REGISTRY")
