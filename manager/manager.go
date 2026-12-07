@@ -3,7 +3,9 @@ package manager
 import (
 	"context"
 	"fmt"
+	"io"
 	"net/http"
+	"os"
 	"time"
 
 	"github.com/digitalocean/godo"
@@ -147,9 +149,16 @@ func (registryManager RegistryManager) HasRecentPushActivity(ctx context.Context
 // WaitForQuietPeriod waits until no new images have been pushed for the configured
 // wait period. It polls at half the wait period interval. Returns true if it's safe
 // to start GC, false if the context was cancelled.
-func (registryManager RegistryManager) WaitForQuietPeriod(ctx context.Context) bool {
+//
+// Progress goes to out — the run's writer — so the daemon's logger and tests see it
+// like the rest of the run's output instead of it leaking to the process's stdout.
+// A nil out falls back to stdout, the behaviour before the writer was passed in.
+func (registryManager RegistryManager) WaitForQuietPeriod(ctx context.Context, out io.Writer) bool {
 	if registryManager.waitPeriod == 0 {
 		return true
+	}
+	if out == nil {
+		out = os.Stdout
 	}
 
 	pollInterval := registryManager.waitPeriod / 2
@@ -157,7 +166,7 @@ func (registryManager RegistryManager) WaitForQuietPeriod(ctx context.Context) b
 		pollInterval = 30 * time.Second
 	}
 
-	fmt.Printf("Waiting for quiet period (%s with no new pushes) before starting garbage collection...\n", registryManager.waitPeriod)
+	fmt.Fprintf(out, "Waiting for quiet period (%s with no new pushes) before starting garbage collection...\n", registryManager.waitPeriod)
 
 	for {
 		select {
@@ -166,14 +175,14 @@ func (registryManager RegistryManager) WaitForQuietPeriod(ctx context.Context) b
 		case <-time.After(pollInterval):
 			active, err := registryManager.HasRecentPushActivity(ctx, registryManager.waitPeriod)
 			if err != nil {
-				fmt.Printf("Error checking push activity: %v, retrying...\n", err)
+				fmt.Fprintf(out, "Error checking push activity: %v, retrying...\n", err)
 				continue
 			}
 			if !active {
-				fmt.Println("No recent push activity detected. Safe to start garbage collection.")
+				fmt.Fprintln(out, "No recent push activity detected. Safe to start garbage collection.")
 				return true
 			}
-			fmt.Println("Recent push activity detected, waiting...")
+			fmt.Fprintln(out, "Recent push activity detected, waiting...")
 		}
 	}
 }

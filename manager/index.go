@@ -201,7 +201,7 @@ func runGarbageCollection(ctx context.Context, rm RegistryManager, enabled bool,
 		fmt.Fprintln(out, "Garbage collection is already active")
 		return false
 	}
-	if !rm.WaitForQuietPeriod(ctx) {
+	if !rm.WaitForQuietPeriod(ctx, out) {
 		return false
 	}
 	// Re-check after waiting: another run may have started it.

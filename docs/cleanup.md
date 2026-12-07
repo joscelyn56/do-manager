@@ -53,8 +53,9 @@ would fail to pull.
 
 1. Disabled (`garbage_collection: false`, `--gc=false`, `-cleanup=false`, `CLEANUP_ENABLED=false`) → say so, stop.
 2. A GC is already active → stop.
-3. `WaitForQuietPeriod` (`manager.go:150`) — wait until no repository's latest manifest is newer than
-   `wait_period`, polling every half period (minimum 30 s). `0` skips the wait. Stops if the context is cancelled.
+3. `WaitForQuietPeriod` (`manager.go:156`) — wait until no repository's latest manifest is newer than
+   `wait_period`, polling every half period (minimum 30 s). `0` skips the wait. Stops if the context is cancelled. Progress
+   lines go to the run's writer (the CLI's output or the daemon's log).
 4. Re-check: another run may have started GC during the wait.
 5. Start GC of type `untagged manifests and unreferenced blobs`.
 

@@ -44,7 +44,7 @@ sources after printing a warning (the old count-only behaviour).
 | `types.go` | `RegistryManager` (godo client + registry + settings), `Repository`, `RepositoryTag` |
 
 `RegistryManager` is a value type wrapping a `*godo.Client`. It's built by `Initialize`, which calls the package
-variable `newGodoClient` (`manager.go:13`). Tests replace that variable to point at a fake API.
+variable `newGodoClient` (`manager.go:15`). Tests replace that variable to point at a fake API.
 
 ## The cleanup spine
 
@@ -82,3 +82,10 @@ Detail: [Cleanup](cleanup.md); narrative with line references: [flow 01](flows/0
 
 `github.com/digitalocean/godo` (DO API), `github.com/robfig/cron/v3` (schedules), `gopkg.in/yaml.v3` (config).
 Module `go 1.23.0`.
+
+## Open follow-ups
+
+Not started:
+
+- A source for Droplets running Docker (today: pin their images by hand).
+- Non-DOKS Kubernetes clusters (kubeconfig / bearer token); today only DOKS, via the DO API.

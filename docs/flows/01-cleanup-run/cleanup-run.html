@@ -1,170 +1,251 @@
 <!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
+<html lang="en"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Cleanup Run — DO Manager System Flows 01</title>
 <style>
-  :root {
+:root {--mono: ui-monospace, "SF Mono", "SFMono-Regular", "JetBrains Mono", "Menlo", monospace; --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
     --bg: #f5f7f6; --surface: #ffffff; --surface-2: #fafbfa;
     --ink: #16211f; --muted: #55635f; --faint: #859390;
     --line: #e3e8e6; --line-strong: #cfd8d5;
-    --accent: #0f766e; --accent-ink: #0b5850; --accent-soft: #d9ede9;
-    --co: #1d7a56; --fn: #9a6413; --s-failed: #9f1239;
-    --mono: ui-monospace, "SF Mono", "SFMono-Regular", "JetBrains Mono", "Menlo", monospace;
-    --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
-    --radius: 12px; --maxw: 940px;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #0d1412; --surface: #131c1a; --surface-2: #101816;
-      --ink: #e7efec; --muted: #9bada8; --faint: #6d7f7a;
-      --line: #21302d; --line-strong: #2c3e3a;
-      --accent: #2dd4bf; --accent-ink: #5fe6d4; --accent-soft: #16302b;
-      --co: #4fc78e; --fn: #d6a54f; --s-failed: #ee6f8c;
-    }
-  }
+    --accent: #1f6f97; --accent-ink: #175573; --accent-soft: #d6ebf4;
+    --h-blue: #3a5f8a; --h-blue-s: #e9eff6;
+    --h-indigo: #5b4b8a; --h-indigo-s: #ede9f6;
+    --h-teal: #1d7a56; --h-teal-s: #e2f2ea;
+    --h-amber: #9a6413; --h-amber-s: #f5eddd;
+    --h-wine: #9f1239; --h-wine-s: #f6e6ea;
+    --h-cyan: #0e7490; --h-cyan-s: #e0f0f4;
+    --s-ok: #15803d; --s-warn: #b45309; --s-bad: #9f1239; --s-info: #1d4ed8; --s-mute: #55635f;
+     }
+  @media (prefers-color-scheme: dark) { :root {
+    --bg: #0d1412; --surface: #131c1a; --surface-2: #101816;
+    --ink: #e7efec; --muted: #9bada8; --faint: #6d7f7a;
+    --line: #21302d; --line-strong: #2c3e3a;
+    --accent: #5cbbe0; --accent-ink: #87d1ee; --accent-soft: #0f2833;
+    --h-blue: #7ea3d0; --h-blue-s: #1a2536;
+    --h-indigo: #a394d8; --h-indigo-s: #221d33;
+    --h-teal: #4fc78e; --h-teal-s: #12281f;
+    --h-amber: #d6a54f; --h-amber-s: #2a2213;
+    --h-wine: #ee6f8c; --h-wine-s: #301820;
+    --h-cyan: #54c2d6; --h-cyan-s: #12272c;
+    --s-ok: #4ec27a; --s-warn: #e2953f; --s-bad: #ee6f8c; --s-info: #6f9bf5; --s-mute: #9bada8;
+     } }
+  :root[data-theme="light"] {
+    --bg: #f5f7f6; --surface: #ffffff; --surface-2: #fafbfa;
+    --ink: #16211f; --muted: #55635f; --faint: #859390;
+    --line: #e3e8e6; --line-strong: #cfd8d5;
+    --accent: #1f6f97; --accent-ink: #175573; --accent-soft: #d6ebf4;
+    --h-blue: #3a5f8a; --h-blue-s: #e9eff6;
+    --h-indigo: #5b4b8a; --h-indigo-s: #ede9f6;
+    --h-teal: #1d7a56; --h-teal-s: #e2f2ea;
+    --h-amber: #9a6413; --h-amber-s: #f5eddd;
+    --h-wine: #9f1239; --h-wine-s: #f6e6ea;
+    --h-cyan: #0e7490; --h-cyan-s: #e0f0f4;
+    --s-ok: #15803d; --s-warn: #b45309; --s-bad: #9f1239; --s-info: #1d4ed8; --s-mute: #55635f;
+     }
+  :root[data-theme="dark"] {
+    --bg: #0d1412; --surface: #131c1a; --surface-2: #101816;
+    --ink: #e7efec; --muted: #9bada8; --faint: #6d7f7a;
+    --line: #21302d; --line-strong: #2c3e3a;
+    --accent: #5cbbe0; --accent-ink: #87d1ee; --accent-soft: #0f2833;
+    --h-blue: #7ea3d0; --h-blue-s: #1a2536;
+    --h-indigo: #a394d8; --h-indigo-s: #221d33;
+    --h-teal: #4fc78e; --h-teal-s: #12281f;
+    --h-amber: #d6a54f; --h-amber-s: #2a2213;
+    --h-wine: #ee6f8c; --h-wine-s: #301820;
+    --h-cyan: #54c2d6; --h-cyan-s: #12272c;
+    --s-ok: #4ec27a; --s-warn: #e2953f; --s-bad: #ee6f8c; --s-info: #6f9bf5; --s-mute: #9bada8;
+     }
+
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--sans);
     line-height: 1.6; -webkit-font-smoothing: antialiased; }
-  .wrap { max-width: var(--maxw); margin: 0 auto; padding: 56px 24px 96px; }
+  .wrap { max-width: 940px; margin: 0 auto; padding: 56px 24px 96px; }
   code, .mono { font-family: var(--mono); font-size: 0.86em; }
-  code { background: var(--surface-2); border: 1px solid var(--line);
-    padding: 0.08em 0.36em; border-radius: 5px; color: var(--accent-ink); }
+  code { background: var(--surface-2); border: 1px solid var(--line); padding: 0.08em 0.36em;
+    border-radius: 5px; color: var(--accent-ink); white-space: nowrap; }
   a { color: var(--accent-ink); }
-  .eyebrow { font-family: var(--mono); font-size: 12px; letter-spacing: 0.14em;
-    text-transform: uppercase; color: var(--accent); display: flex; gap: 10px; align-items: center; }
-  .eyebrow .num { background: var(--accent); color: var(--bg); border-radius: 5px;
-    padding: 1px 7px; font-weight: 600; }
-  h1 { font-size: clamp(30px, 5vw, 46px); line-height: 1.08; letter-spacing: -0.02em;
-    margin: 18px 0 0; text-wrap: balance; font-weight: 680; }
+  .eyebrow { font-family: var(--mono); font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase;
+    color: var(--accent); display: flex; gap: 10px; align-items: center; }
+  .eyebrow .num { background: var(--accent); color: var(--bg); border-radius: 5px; padding: 1px 7px; font-weight: 600; }
+  h1 { font-size: clamp(30px, 5vw, 46px); line-height: 1.08; letter-spacing: -0.02em; margin: 18px 0 0;
+    text-wrap: balance; font-weight: 680; }
   .lede { font-size: clamp(17px, 2.4vw, 20px); color: var(--muted); max-width: 62ch; margin: 18px 0 0; }
   .lede b { color: var(--ink); font-weight: 620; }
-  .meta { margin-top: 26px; display: flex; flex-wrap: wrap; gap: 8px 10px;
-    font-family: var(--mono); font-size: 12.5px; }
-  .meta .chip { background: var(--surface); border: 1px solid var(--line);
-    border-radius: 999px; padding: 5px 12px; color: var(--muted); }
+  .meta { margin-top: 26px; display: flex; flex-wrap: wrap; gap: 8px 10px; font-family: var(--mono); font-size: 12.5px; }
+  .meta .chip { background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; color: var(--muted); }
   .meta .chip b { color: var(--ink); font-weight: 600; }
-  .meta .chip code { background: none; border: 0; padding: 0; color: inherit; }
   .rule { height: 1px; background: var(--line); border: 0; margin: 44px 0; }
-  h2 { font-size: 13px; font-family: var(--mono); letter-spacing: 0.12em;
-    text-transform: uppercase; color: var(--faint); margin: 0 0 20px;
-    display: flex; align-items: center; gap: 12px; }
+  h2 { font-size: 13px; font-family: var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--faint);
+    margin: 0 0 20px; display: flex; align-items: center; gap: 12px; }
   h2::after { content: ""; flex: 1; height: 1px; background: var(--line); }
-  section > p { color: var(--muted); max-width: 70ch; margin: 0 0 18px; }
-  section > p b { color: var(--ink); }
-  .spine { position: relative; margin: 8px 0 18px; padding-left: 30px; }
-  .spine::before { content: ""; position: absolute; left: 8px; top: 6px; bottom: 6px;
-    width: 2px; background: linear-gradient(var(--accent), var(--co)); border-radius: 2px; }
-  .spine.final::before { background: var(--fn); } .spine.final .stage { --dot: var(--fn); }
+  .section-title { font-size: 26px; letter-spacing: -0.01em; margin: 0 0 6px; font-weight: 640; }
+  .intro { color: var(--muted); max-width: 68ch; margin: 0 0 22px; }
+  .intro b { color: var(--ink); }
+  /* cards */
+  .cards { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+  .card { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); padding: 20px 22px;
+    border-top: 3px solid var(--bar, var(--accent)); }
+  .card h3 { margin: 0; font-size: 18px; display: flex; align-items: baseline; gap: 9px; flex-wrap: wrap; }
+  .card h3 .tag { font-family: var(--mono); font-size: 11px; letter-spacing: 0.05em; text-transform: uppercase;
+    color: var(--bar, var(--accent)); background: var(--barsoft, var(--accent-soft)); padding: 2px 8px; border-radius: 999px; }
+  .card p { margin: 12px 0 0; color: var(--muted); font-size: 15px; }
+  .card p:first-of-type { margin-top: 12px; }
+  /* spine timeline */
+  .spine { position: relative; margin-top: 8px; padding-left: 30px; }
+  .spine::before { content: ""; position: absolute; left: 8px; top: 6px; bottom: 6px; width: 2px;
+    background: var(--dot-line, var(--accent)); border-radius: 2px; opacity: 0.85; }
   .stage { position: relative; padding: 4px 0 26px; }
-  .stage::before { content: ""; position: absolute; left: -30px; top: 6px;
-    width: 18px; height: 18px; border-radius: 50%; background: var(--surface);
-    border: 2px solid var(--dot, var(--accent)); }
-  .stage .no { font-family: var(--mono); font-size: 11px; color: var(--dot, var(--accent));
-    position: absolute; left: -30px; top: 9px; width: 18px; text-align: center;
-    font-weight: 700; letter-spacing: -0.03em; }
+  .stage::before { content: ""; position: absolute; left: -30px; top: 6px; width: 18px; height: 18px; border-radius: 50%;
+    background: var(--surface); border: 2px solid var(--dot, var(--accent)); }
+  .stage .no { font-family: var(--mono); font-size: 11px; color: var(--dot, var(--accent)); position: absolute;
+    left: -30px; top: 9px; width: 18px; text-align: center; font-weight: 700; letter-spacing: -0.03em; }
   .stage h4 { margin: 0; font-size: 17px; font-weight: 620; }
-  .stage h4 .who { font-family: var(--mono); font-size: 11px; font-weight: 500;
-    color: var(--faint); margin-left: 8px; }
+  .stage h4 .who { font-family: var(--mono); font-size: 11px; font-weight: 500; color: var(--faint); font-style: normal; margin-left: 8px; }
   .stage p { margin: 7px 0 0; color: var(--muted); font-size: 15px; max-width: 68ch; }
   .stage .facts { margin: 12px 0 0; display: grid; gap: 5px; font-family: var(--mono); font-size: 12.5px; }
   .stage .facts div { display: grid; grid-template-columns: 74px 1fr; gap: 10px; align-items: baseline; }
-  .stage .facts .k { color: var(--faint); text-transform: uppercase; letter-spacing: 0.06em;
-    font-size: 10.5px; padding-top: 2px; }
+  .stage .facts .k { color: var(--faint); text-transform: uppercase; letter-spacing: 0.06em; font-size: 10.5px; padding-top: 2px; }
   .stage .facts .v { color: var(--muted); }
-  .tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius);
-    background: var(--surface); margin: 0 0 18px; }
+  .stage .facts .v code { white-space: normal; }
+  .lanes { display: grid; grid-template-columns: 1fr 1fr; gap: 34px; }
+  .lane-head { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; font-size: 15px; font-weight: 620; }
+  .lane-head .pill { font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase;
+    padding: 3px 9px; border-radius: 999px; color: var(--dot, var(--accent)); background: var(--dot-soft, var(--accent-soft)); }
+  .merge { text-align: center; font-family: var(--mono); font-size: 12.5px; color: var(--accent); margin: 6px 0 30px; }
+  .merge b { color: var(--accent-ink); }
+  /* badges */
+  .chips { display: flex; flex-wrap: wrap; gap: 7px; margin: 2px 0 0; align-items: center; }
+  .st { font-family: var(--mono); font-size: 12px; padding: 3px 10px; border-radius: 999px; border: 1px solid; font-weight: 600;
+    color: var(--c, var(--accent)); border-color: var(--c, var(--accent)); white-space: nowrap; }
+  .st.sm { padding: 1px 7px; font-size: 11px; }
+  .st.ok { --c: var(--s-ok); } .st.warn { --c: var(--s-warn); } .st.bad { --c: var(--s-bad); }
+  .st.info { --c: var(--s-info); } .st.mute { --c: var(--s-mute); }
+  /* tables */
+  .tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
   table { border-collapse: collapse; width: 100%; font-size: 14px; min-width: 520px; }
   th, td { text-align: left; padding: 11px 15px; border-bottom: 1px solid var(--line); vertical-align: top; }
-  thead th { font-family: var(--mono); font-size: 11px; letter-spacing: 0.07em;
-    text-transform: uppercase; color: var(--faint); background: var(--surface-2);
-    font-weight: 600; white-space: nowrap; }
+  thead th { font-family: var(--mono); font-size: 11px; letter-spacing: 0.07em; text-transform: uppercase; color: var(--faint);
+    background: var(--surface-2); font-weight: 600; white-space: nowrap; }
   tbody tr:last-child td { border-bottom: 0; }
-  td code { font-size: 12.5px; }
-  .callout { border: 1px solid var(--line); border-left: 3px solid var(--accent);
-    background: var(--surface); border-radius: 10px; padding: 15px 18px; margin: 0 0 12px; }
-  .callout b { color: var(--ink); }
-  .callout p { margin: 0; color: var(--muted); font-size: 14.5px; }
-  .callout.warn { border-left-color: var(--s-failed); }
-  ul.list { margin: 0 0 18px; padding-left: 20px; color: var(--muted); }
-  ul.list li { margin: 0 0 9px; } ul.list b { color: var(--ink); }
-  pre { background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px;
-    padding: 14px 16px; overflow-x: auto; font-size: 13px; margin: 0 0 18px; }
-  pre code { border: 0; background: none; padding: 0; color: var(--ink); }
-  .e2e { border: 1px dashed var(--line-strong); border-radius: var(--radius);
-    background: var(--surface-2); padding: 20px 22px; font-family: var(--mono);
-    font-size: 13px; line-height: 1.9; color: var(--muted); overflow-x: auto; }
-  .e2e b { color: var(--accent-ink); }
-  .e2e .arr { color: var(--faint); padding: 0 4px; }
-  .e2e code { background: none; border: 0; padding: 0; }
-  .foot { margin-top: 44px; padding-top: 20px; border-top: 1px solid var(--line);
-    font-family: var(--mono); font-size: 12px; color: var(--faint);
-    display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
-  @media (max-width: 720px) { .stage .facts div { grid-template-columns: 64px 1fr; } }
-  @media print { body { background: #fff; } .wrap { padding: 0; }
-    .tablewrap, .callout, .e2e { break-inside: avoid; } }
-</style>
-</head>
-<body>
+  td .mono, td code { font-size: 12.5px; }
+  td:first-child { white-space: nowrap; }
+  .num-cell { font-variant-numeric: tabular-nums; }
+  /* callouts */
+  .callout { border: 1px solid var(--line); border-left: 3px solid var(--ci, var(--accent)); background: var(--surface);
+    border-radius: 10px; padding: 15px 18px; margin: 0 0 12px; }
+  .callout:last-child { margin-bottom: 0; }
+  .callout b { color: var(--ink); } .callout p { margin: 0; color: var(--muted); font-size: 14.5px; }
+  .callout.warn { --ci: var(--s-bad); }
+  .stack { display: grid; gap: 12px; }
+  /* e2e */
+  .e2e { border: 1px dashed var(--line-strong); border-radius: 12px; background: var(--surface-2); padding: 20px 22px;
+    font-family: var(--mono); font-size: 13px; line-height: 1.9; color: var(--muted); overflow-x: auto; }
+  .e2e b { color: var(--accent-ink); } .e2e .arr { color: var(--faint); padding: 0 4px; }
+  .foot { margin-top: 44px; padding-top: 20px; border-top: 1px solid var(--line); font-family: var(--mono); font-size: 12px;
+    color: var(--faint); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+  section { margin: 0; }
+  @media (max-width: 720px) { .lanes { grid-template-columns: 1fr; } .stage .facts div { grid-template-columns: 64px 1fr; } }
+  @media print { body { background: #fff; } .wrap { padding: 0; } .card, .tablewrap, .callout, .e2e { break-inside: avoid; } }
+</style></head><body>
 <div class="wrap">
   <header>
     <div class="eyebrow"><span class="num">01</span> DO Manager · System Flows</div>
     <h1>Cleanup Run</h1>
-    <p class="lede">Every cleanup — a CLI <code>run</code>, a scheduled run, a legacy <code>-token</code> call, an env-driven <code>main.go</code> — rides <b>one spine</b>, <code>manager.RunCleanup</code>: gate on sources → collect what's in use → list the registry → plan → threshold / dry-run → delete → garbage-collect. The safety property lives in the ordering: <b>everything that could make an image look unused is read before the first delete</b>, and any failure up to that point ends the run with nothing deleted.</p>
+    <p class="lede">Every cleanup — a CLI <code>run</code>, a scheduled run, a legacy <code>-token</code> call, an env-driven <code>main.go</code> — rides <b>one spine</b>, <code>manager.RunCleanup</code>: gate on sources → collect what&#x27;s in use → list the registry → plan → threshold / dry-run → delete → garbage-collect. The safety property lives in the ordering: <b>everything that could make an image look unused is read before the first delete</b>, and any failure up to that point ends the run with nothing deleted.</p>
     <div class="meta"><span class="chip"><b>Source</b> &nbsp;<code>manager/index.go</code> · <code>manager/manager.go</code> · <code>cli/cli.go</code> · <code>main.go</code></span><span class="chip"><b>Branch</b> &nbsp;develop</span><span class="chip"><b>Entry</b> &nbsp;<code>RunCleanup</code> (<code>index.go:113</code>)</span></div>
   </header>
   <hr class="rule" />
-<section>
-<h2>Four ways in, one spine</h2>
-<p>Every entry point ends in <code>RunCleanup</code>. They differ only in where the settings come from.</p>
-<div class="tablewrap"><table><thead><tr><th>Entry</th><th>Settings from</th><th>Path to the spine</th></tr></thead><tbody><tr><td><code>clean_registry run</code></td><td><code>do-manager.yaml</code> + run flags (only those given, <code>fs.Visit</code> <code>cli.go:193</code>)</td><td><code>cmdRun</code> <code>cli.go:170</code> → <code>RunCleanup</code></td></tr><tr><td><code>daemon</code> schedule</td><td><code>do-manager.yaml</code> re-read each run + schedule overrides</td><td><code>runSchedule</code> → <code>RunSchedule</code> <code>scheduler.go:107</code> → <code>RunCleanup</code> <code>:121</code> (flow 03)</td></tr><tr><td><code>clean_registry -token …</code></td><td>legacy flags (first arg starts with <code>-</code>, <code>cli.go:70</code>)</td><td><code>legacy</code> <code>cli.go:573</code> → <code>RunContainerManager</code> <code>index.go:241</code></td></tr><tr><td><code>go run main.go</code></td><td>env vars (<code>REGISTRY</code>, <code>MAX_IMAGE_COUNT</code>, …)</td><td><code>main.go:74</code> → <code>RunContainerManager</code></td></tr></tbody></table></div>
-<p><code>RunContainerManager</code> builds a config from its arguments and, if <code>do-manager.yaml</code> exists, takes its sources (<code>index.go:244</code>). Without one it sets <code>AllowWithoutSources</code> after a warning (<code>:260</code>) — the old keep-the-newest-N behaviour.</p>
-</section>
+  <section>
+    <h2>Four ways in, one spine</h2>
+    <p class="intro">Every entry point ends in <code>RunCleanup</code>. They differ only in where the settings come from. <code>RunContainerManager</code> builds a config from its arguments and, if <code>do-manager.yaml</code> exists, takes its sources (<code>index.go:244</code>). Without one it sets <code>AllowWithoutSources</code> after a warning (<code>:260</code>) — the old keep-the-newest-N behaviour.</p>
+    <div class="tablewrap"><table><thead><tr><th>Entry</th><th>Settings from</th><th>Path to the spine</th></tr></thead><tbody><tr><td><code>clean_registry run</code></td><td><code>do-manager.yaml</code> + run flags (only those given, <code>fs.Visit</code> <code>cli.go:193</code>)</td><td><code>cmdRun</code> <code>cli.go:170</code> → <code>RunCleanup</code></td></tr><tr><td><code>daemon</code> schedule</td><td><code>do-manager.yaml</code> re-read each run + schedule overrides</td><td><code>runSchedule</code> → <code>RunSchedule</code> <code>scheduler.go:107</code> → <code>RunCleanup</code> <code>:121</code> (flow 03)</td></tr><tr><td><code>clean_registry -token …</code></td><td>legacy flags (first arg starts with <code>-</code>, <code>cli.go:70</code>)</td><td><code>legacy</code> <code>cli.go:573</code> → <code>RunContainerManager</code> <code>index.go:241</code></td></tr><tr><td><code>go run main.go</code></td><td>env vars (<code>REGISTRY</code>, <code>MAX_IMAGE_COUNT</code>, …)</td><td><code>main.go:74</code> → <code>RunContainerManager</code></td></tr></tbody></table></div>
+  </section>
   <hr class="rule" />
-<section>
-<h2>The spine</h2>
-<div class="spine">
-<div class="stage"><span class="no">1</span><h4>Source gate<span class="who">before any API call</span></h4><p>No cluster, app or pin configured, and <code>allow_without_sources</code> not set → return <code>ErrNoSources</code>. With nothing to check against, every tag beyond the newest N would look unused.</p><div class="facts"><div><span class="k">Code</span><span class="v"><code>index.go:115</code> · <code>HasSources</code> <code>config.go:262</code></span></div><div><span class="k">Writes</span><span class="v">nothing</span></div></div></div>
-<div class="stage"><span class="no">2</span><h4>Collect in-use<span class="who">fail closed</span></h4><p><code>CollectInUse</code> fills one <code>InUseSet</code> from pins, then each cluster, then each app (flow 02). The first source error returns <code>&quot;…; nothing was deleted&quot;</code>. A partial set is never used.</p><div class="facts"><div><span class="k">Code</span><span class="v"><code>index.go:120-122</code> · <code>CollectInUse</code> <code>:64</code></span></div><div><span class="k">Reads</span><span class="v">DO Kubernetes + Apps APIs, each cluster's API server</span></div></div></div>
-<div class="stage"><span class="no">3</span><h4>List the registry</h4><p>Every repository (<code>ListRepositoriesV2</code>, page-token pagination), every tag (100 per page). Usage = Σ <code>compressed_size_bytes</code> ÷ the tier's <code>included_storage_bytes</code>, rounded up; no included storage counts as 100%.</p><div class="facts"><div><span class="k">Code</span><span class="v"><code>index.go:125-150</code> · <code>ListRepositories</code> <code>manager.go:62</code> · <code>ListTags</code> <code>:90</code> · <code>GetAllocatedSubscriptionMemory</code> <code>:50</code></span></div></div></div>
-<div class="stage"><span class="no">4</span><h4>Plan<span class="who">pure</span></h4><p><code>PlanCleanup</code> sorts each repository's tags newest first by push time itself, then keeps in-use tags, keeps the <code>keep_latest</code> newest, and marks the rest for deletion. The plan is printed as a table with a reason per tag.</p><div class="facts"><div><span class="k">Code</span><span class="v"><code>index.go:154</code> · <code>PlanCleanup</code> <code>:27</code> (sort <code>:41</code>, in-use <code>:50</code>, newest <code>:52</code>) · <code>printPlan</code> <code>:221</code></span></div></div></div>
-<div class="stage"><span class="no">5</span><h4>Threshold<span class="who">may stop here</span></h4><p>Usage at or below <code>percentage_threshold</code> → stop; nothing deleted. <code>0</code> always proceeds.</p><div class="facts"><div><span class="k">Code</span><span class="v"><code>index.go:162</code></span></div></div></div>
-<div class="stage"><span class="no">6</span><h4>Dry run<span class="who">may stop here</span></h4><p>Report how many tags would be deleted and stop.</p><div class="facts"><div><span class="k">Code</span><span class="v"><code>index.go:166</code></span></div></div></div>
-<div class="stage"><span class="no">7</span><h4>Delete</h4><p>Tag by tag. A failed deletion is counted and joined into the returned error; the others continue. Deleting a tag removes only the name — the manifest goes at the next garbage collection, and only if no other tag points at it.</p><div class="facts"><div><span class="k">Code</span><span class="v"><code>index.go:176</code> · <code>DeleteTag</code> <code>manager.go:28</code> (204/200 expected)</span></div><div><span class="k">Writes</span><span class="v"><code>DELETE /v2/registry/{registry}/repositories/{repo}/tags/{tag}</code></span></div></div></div></div>
-</section>
+  <section>
+    <h2>The spine</h2>
+    <div class="spine" style="--dot-line:var(--h-teal)">
+      <div class="stage" style="--dot:var(--h-teal)"><span class="no">1</span><h4>Source gate <span class="who">before any API call</span></h4>
+        <p>No cluster, app or pin configured, and <code>allow_without_sources</code> not set → return <code>ErrNoSources</code>. With nothing to check against, every tag beyond the newest N would look unused.</p>
+        <div class="facts"><div><span class="k">Code</span><span class="v"><code>index.go:115</code> · <code>HasSources</code> <code>config.go:262</code></span></div><div><span class="k">Writes</span><span class="v">nothing</span></div></div>
+      </div>
+      <div class="stage" style="--dot:var(--h-teal)"><span class="no">2</span><h4>Collect in-use <span class="who">fail closed</span></h4>
+        <p><code>CollectInUse</code> fills one <code>InUseSet</code> from pins, then each cluster, then each app (flow 02). The first source error returns <code>&quot;…; nothing was deleted&quot;</code>. A partial set is never used.</p>
+        <div class="facts"><div><span class="k">Code</span><span class="v"><code>index.go:120-122</code> · <code>CollectInUse</code> <code>:64</code></span></div><div><span class="k">Reads</span><span class="v">DO Kubernetes + Apps APIs, each cluster&#x27;s API server</span></div></div>
+      </div>
+      <div class="stage" style="--dot:var(--h-teal)"><span class="no">3</span><h4>List the registry</h4>
+        <p>Every repository (<code>ListRepositoriesV2</code>, page-token pagination), every tag (100 per page). Usage = Σ <code>compressed_size_bytes</code> ÷ the tier&#x27;s <code>included_storage_bytes</code>, rounded up; no included storage counts as 100%.</p>
+        <div class="facts"><div><span class="k">Code</span><span class="v"><code>index.go:125-150</code> · <code>ListRepositories</code> <code>manager.go:64</code> · <code>ListTags</code> <code>:92</code> · <code>GetAllocatedSubscriptionMemory</code> <code>:52</code></span></div></div>
+      </div>
+      <div class="stage" style="--dot:var(--h-teal)"><span class="no">4</span><h4>Plan <span class="who">pure</span></h4>
+        <p><code>PlanCleanup</code> sorts each repository&#x27;s tags newest first by push time itself, then keeps in-use tags, keeps the <code>keep_latest</code> newest, and marks the rest for deletion. The plan is printed as a table with a reason per tag.</p>
+        <div class="facts"><div><span class="k">Code</span><span class="v"><code>index.go:154</code> · <code>PlanCleanup</code> <code>:27</code> (sort <code>:41</code>, in-use <code>:50</code>, newest <code>:52</code>) · <code>printPlan</code> <code>:221</code></span></div></div>
+      </div>
+      <div class="stage" style="--dot:var(--h-teal)"><span class="no">5</span><h4>Threshold <span class="who">may stop here</span></h4>
+        <p>Usage at or below <code>percentage_threshold</code> → stop; nothing deleted. <code>0</code> always proceeds.</p>
+        <div class="facts"><div><span class="k">Code</span><span class="v"><code>index.go:162</code></span></div></div>
+      </div>
+      <div class="stage" style="--dot:var(--h-teal)"><span class="no">6</span><h4>Dry run <span class="who">may stop here</span></h4>
+        <p>Report how many tags would be deleted and stop.</p>
+        <div class="facts"><div><span class="k">Code</span><span class="v"><code>index.go:166</code></span></div></div>
+      </div>
+      <div class="stage" style="--dot:var(--h-teal)"><span class="no">7</span><h4>Delete</h4>
+        <p>Tag by tag. A failed deletion is counted and joined into the returned error; the others continue. Deleting a tag removes only the name — the manifest goes at the next garbage collection, and only if no other tag points at it.</p>
+        <div class="facts"><div><span class="k">Code</span><span class="v"><code>index.go:176</code> · <code>DeleteTag</code> <code>manager.go:30</code> (204/200 expected)</span></div><div><span class="k">Writes</span><span class="v"><code>DELETE /v2/registry/{registry}/repositories/{repo}/tags/{tag}</code></span></div></div>
+      </div>
+    </div>
+  </section>
   <hr class="rule" />
-<section>
-<h2>Garbage collection — only after deletions</h2>
-<p>Garbage collection makes the registry <b>read-only</b> while it runs. So it starts only when this run deleted at least one tag (<code>index.go:189</code>), and only after pushes have settled.</p>
-<div class="spine final">
-<div class="stage"><span class="no">G1</span><h4>Enabled?</h4><p><code>garbage_collection: false</code> (or <code>--gc=false</code>, <code>-cleanup=false</code>, <code>CLEANUP_ENABLED=false</code>) → say so and stop. Deleted tags then free space at the next collection.</p><div class="facts"><div><span class="k">Code</span><span class="v"><code>runGarbageCollection</code> <code>index.go:195</code></span></div></div></div>
-<div class="stage"><span class="no">G2</span><h4>Already running?</h4><p>An active garbage collection → stop.</p><div class="facts"><div><span class="k">Code</span><span class="v"><code>index.go:200</code> · <code>GetActiveGarbageCollection</code> <code>manager.go:39</code></span></div></div></div>
-<div class="stage"><span class="no">G3</span><h4>Wait for a push quiet period<span class="who">can take a while</span></h4><p>Poll every half <code>wait_period</code> (minimum 30 s) until no repository's latest manifest is newer than <code>wait_period</code>. <code>0</code> skips. Returns false if the context is cancelled (daemon stopping).</p><div class="facts"><div><span class="k">Code</span><span class="v"><code>index.go:204</code> · <code>WaitForQuietPeriod</code> <code>manager.go:150</code> · <code>HasRecentPushActivity</code> <code>:122</code></span></div></div></div>
-<div class="stage"><span class="no">G4</span><h4>Re-check</h4><p>Another run may have started garbage collection during the wait.</p><div class="facts"><div><span class="k">Code</span><span class="v"><code>index.go:208</code></span></div></div></div>
-<div class="stage"><span class="no">G5</span><h4>Start</h4><p>Type <code>untagged manifests and unreferenced blobs</code>. A failure to start is printed; the run itself still succeeds.</p><div class="facts"><div><span class="k">Code</span><span class="v"><code>index.go:212</code> · <code>StartGarbageCollection</code> <code>manager.go:181</code></span></div></div></div></div>
-</section>
+  <section>
+    <h2>Garbage collection — only after deletions</h2>
+    <p class="intro">Garbage collection makes the registry <b>read-only</b> while it runs. So it starts only when this run deleted at least one tag (<code>index.go:189</code>), and only after pushes have settled.</p>
+    <div class="spine" style="--dot-line:var(--h-teal)">
+      <div class="stage" style="--dot:var(--h-teal)"><span class="no">1</span><h4>Enabled?</h4>
+        <p><code>garbage_collection: false</code> (or <code>--gc=false</code>, <code>-cleanup=false</code>, <code>CLEANUP_ENABLED=false</code>) → say so and stop. Deleted tags then free space at the next collection.</p>
+        <div class="facts"><div><span class="k">Code</span><span class="v"><code>runGarbageCollection</code> <code>index.go:195</code></span></div></div>
+      </div>
+      <div class="stage" style="--dot:var(--h-teal)"><span class="no">2</span><h4>Already running?</h4>
+        <p>An active garbage collection → stop.</p>
+        <div class="facts"><div><span class="k">Code</span><span class="v"><code>index.go:200</code> · <code>GetActiveGarbageCollection</code> <code>manager.go:41</code></span></div></div>
+      </div>
+      <div class="stage" style="--dot:var(--h-teal)"><span class="no">3</span><h4>Wait for a push quiet period <span class="who">can take a while</span></h4>
+        <p>Poll every half <code>wait_period</code> (minimum 30 s) until no repository&#x27;s latest manifest is newer than <code>wait_period</code>. <code>0</code> skips. Returns false if the context is cancelled (daemon stopping).</p>
+        <div class="facts"><div><span class="k">Code</span><span class="v"><code>index.go:204</code> · <code>WaitForQuietPeriod</code> <code>manager.go:156</code> · <code>HasRecentPushActivity</code> <code>:124</code></span></div></div>
+      </div>
+      <div class="stage" style="--dot:var(--h-teal)"><span class="no">4</span><h4>Re-check</h4>
+        <p>Another run may have started garbage collection during the wait.</p>
+        <div class="facts"><div><span class="k">Code</span><span class="v"><code>index.go:208</code></span></div></div>
+      </div>
+      <div class="stage" style="--dot:var(--h-teal)"><span class="no">5</span><h4>Start</h4>
+        <p>Type <code>untagged manifests and unreferenced blobs</code>. A failure to start is printed; the run itself still succeeds.</p>
+        <div class="facts"><div><span class="k">Code</span><span class="v"><code>index.go:212</code> · <code>StartGarbageCollection</code> <code>manager.go:190</code></span></div></div>
+      </div>
+    </div>
+  </section>
   <hr class="rule" />
-<section>
-<h2>Decision reference</h2>
-<div class="tablewrap"><table><thead><tr><th>Check, in order</th><th>Decision</th><th>Reason printed</th></tr></thead><tbody><tr><td>Matches the in-use set by tag, manifest digest, or whole-repo pin</td><td>keep</td><td><code>in use: &lt;where&gt;; …</code></td></tr><tr><td>Among the <code>keep_latest</code> newest (by push time)</td><td>keep</td><td><code>one of the N newest</code></td></tr><tr><td>Otherwise</td><td><b>delete</b></td><td><code>not in use</code></td></tr></tbody></table></div>
-<div class="tablewrap"><table><thead><tr><th>Report field</th><th>Meaning</th></tr></thead><tbody><tr><td><code>Tags</code></td><td>tags seen across all repositories</td></tr><tr><td><code>ToDelete</code></td><td>tags the plan marked for deletion</td></tr><tr><td><code>Deleted</code> / <code>Failed</code></td><td>deletions that succeeded / failed</td></tr><tr><td><code>UsagePercent</code></td><td>registry usage, rounded up</td></tr><tr><td><code>GCStarted</code></td><td>this run started a garbage collection</td></tr></tbody></table></div>
-</section>
+  <section>
+    <h2>Decision reference</h2>
+    <div class="tablewrap"><table><thead><tr><th>Check, in order</th><th>Decision</th><th>Reason printed</th></tr></thead><tbody><tr><td>Matches the in-use set by tag, manifest digest, or whole-repo pin</td><td>keep</td><td><code>in use: &lt;where&gt;; …</code></td></tr><tr><td>Among the <code>keep_latest</code> newest (by push time)</td><td>keep</td><td><code>one of the N newest</code></td></tr><tr><td>Otherwise</td><td><b>delete</b></td><td><code>not in use</code></td></tr></tbody></table></div>
+  </section>
   <hr class="rule" />
-<section>
-<h2>Caveats worth knowing</h2>
-<div class="callout warn"><p><b>The ordering is the safety property.</b> Collecting in-use images before listing and deleting means a source failure can only ever cost a skipped run, never a deleted image. Any new step that can fail belongs before step 7.</p></div>
-<ul class="list"><li>**In-use tags don't count toward <code>keep_latest</code>.** Two old in-use tags plus <code>keep_latest: 3</code> leaves five.</li><li><b>The plan is computed even when nothing will be deleted</b> (below threshold, dry run), so the output always shows what <em>would</em> happen.</li><li>**<code>WaitForQuietPeriod</code> prints to stdout**, not the run's writer — under the daemon those lines go to the process's stdout rather than the logger.</li><li><b>Legacy entries without a config file still delete by count only</b>, after a warning. That keeps <code>scripts/run.sh</code> working; adding a <code>do-manager.yaml</code> next to it turns protection on.</li></ul>
-</section>
+  <section>
+    <h2>Report fields</h2>
+    <div class="tablewrap"><table><thead><tr><th>Report field</th><th>Meaning</th></tr></thead><tbody><tr><td><code>Tags</code></td><td>tags seen across all repositories</td></tr><tr><td><code>ToDelete</code></td><td>tags the plan marked for deletion</td></tr><tr><td><code>Deleted</code> / <code>Failed</code></td><td>deletions that succeeded / failed</td></tr><tr><td><code>UsagePercent</code></td><td>registry usage, rounded up</td></tr><tr><td><code>GCStarted</code></td><td>this run started a garbage collection</td></tr></tbody></table></div>
+  </section>
   <hr class="rule" />
-<section>
-<h2>One-line end-to-end · clean_registry run</h2>
-<div class="e2e"><b>cmdRun</b><span class="arr">→</span>LoadConfig + flags<span class="arr">→</span><b>RunCleanup</b><span class="arr">→</span>source gate<span class="arr">→</span><b>CollectInUse</b> (pins · clusters · apps)<span class="arr">→</span>list repos + tags · usage %<span class="arr">→</span><b>PlanCleanup</b><span class="arr">→</span>threshold / dry-run<span class="arr">→</span>DeleteTag ×N<span class="arr">→</span>quiet period<span class="arr">→</span><b>StartGarbageCollection</b></div>
-</section>
-  <div class="foot">
-    <span>DO Manager · System Flows · 01 — Cleanup Run</span>
-    <span>traced from source · branch develop</span>
-  </div>
+  <section>
+    <h2>Caveats worth knowing</h2>
+    <div class="stack">
+      <div class="callout warn"><p><b>The ordering is the safety property.</b> Collecting in-use images before listing and deleting means a source failure can only ever cost a skipped run, never a deleted image. Any new step that can fail belongs before step 7.</p></div>
+      <div class="callout"><p><b>In-use tags don&#x27;t count toward <code>keep_latest</code>.</b> Two old in-use tags plus <code>keep_latest: 3</code> leaves five.</p></div>
+      <div class="callout"><p><b>The plan is computed even when nothing will be deleted</b> (below threshold, dry run), so the output always shows what *would* happen.</p></div>
+      <div class="callout"><p><b>Legacy entries without a config file still delete by count only,</b> after a warning. That keeps <code>scripts/run.sh</code> working; adding a <code>do-manager.yaml</code> next to it turns protection on.</p></div>
+    </div>
+  </section>
+  <hr class="rule" />
+  <section>
+    <h2>One-line end-to-end · clean_registry run</h2>
+    <div class="e2e"><b>cmdRun</b><span class="arr">→</span>LoadConfig + flags<span class="arr">→</span><b>RunCleanup</b><span class="arr">→</span>source gate<span class="arr">→</span><b>CollectInUse (pins · clusters · apps)</b><span class="arr">→</span>list repos + tags · usage %<span class="arr">→</span><b>PlanCleanup</b><span class="arr">→</span>threshold / dry-run<span class="arr">→</span>DeleteTag ×N<span class="arr">→</span>quiet period<span class="arr">→</span><b>StartGarbageCollection</b></div>
+  </section>
+  <hr class="rule" />
+  <div class="foot"><span>DO Manager · System Flows · 01 — Cleanup Run</span><span>traced from source · branch develop</span></div>
 </div>
-</body>
-</html>
+</body></html>

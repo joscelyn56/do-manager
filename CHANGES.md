@@ -1,8 +1,46 @@
 # DO Manager Changelog
 
+## Phase 12 — Garbage-collection wait reports to the run's output
+
+- **`WaitForQuietPeriod` printed straight to stdout**, so under the daemon its progress lines ("Waiting for quiet
+  period…", "Recent push activity detected…") bypassed the daemon's logger and the `[schedule]` prefix, and tests
+  couldn't capture them. It now takes the run's `io.Writer` (`WaitForQuietPeriod(ctx, out)`), and
+  `runGarbageCollection` passes the writer it already had. A nil writer falls back to stdout. Behaviour is
+  otherwise unchanged. This closes the last of that open follow-up.
+- **Flows:** the flow 01 caveat about stdout is removed and its `manager.go` line references are updated. Five
+  caveats across the three flows rendered with a stray space before punctuation ("**Title** , rest"), left over
+  from the Phase 11 conversion; fixed.
+- **Docs:** `docs/cleanup.md` says where the progress lines go; the follow-up is dropped from
+  `docs/architecture.md`; `manager.go` line references updated there and in `AGENTS.md`. The Phase 10 entry
+  below no longer names another project.
+- **Tests:** `TestWaitForQuietPeriodWritesToRunWriter` (`manager/cleanup_e2e_test.go`). **Files:**
+  `manager/manager.go`, `manager/index.go`.
+
+## Phase 11 — Agent-neutral instructions and a leaner session context
+
+The agent instructions lived in `CLAUDE.md` (~3,100 tokens, loaded on every turn), which only one coding agent
+reads, and nothing told agents to skip the large generated flow renderings (~50,000 tokens across six files).
+The flow generator and its specs were committed under `docs/flows/tools/`.
+
+- **`AGENTS.md`** (new) — the instructions in the agent-neutral location, restructured and trimmed to ~2,000
+  tokens: a "Where to look" table, the cleanup spine, in-use detection and scheduling in brief (detail points to
+  `docs/`), the safety/compatibility/dependency constraints unchanged, quiet test commands, context rules (read
+  only a flow's `.md`; read only the top CHANGES.md entry), and the post-change checklist (now 11 items, with a
+  "keep the context lean" item; README and `.env.sample` share one item). `CLAUDE.md` now contains only
+  `@AGENTS.md`.
+- **Roadmap** — the open follow-ups (Droplet source, non-DOKS clusters, `WaitForQuietPeriod` writing to stdout)
+  moved from `CLAUDE.md` to a new "Open follow-ups" section in `docs/architecture.md`.
+- **`docs/flows/`** — the three flows were regenerated from the same content. Each `.excalidraw` now carries its
+  own spec, so `docs/flows/tools/` (generator and specs) is removed. Every `file:line` reference was re-checked
+  against the current source; one wording fix in flow 03 (log line `:103` is "finished", `:100` is "failed").
+  Diagram labels are wrapped onto several lines; flow 01's gate and act columns were reordered so arrows no
+  longer overlap. `docs/flows/README.md` is regenerated as a plain index (the "Editing a flow" section that
+  described the removed tools is gone).
+- No code changes. **Files:** `AGENTS.md`, `CLAUDE.md`, `CHANGES.md`, `docs/architecture.md`, `docs/flows/**`.
+
 ## Phase 10 — Agent context & documentation
 
-Brings over the project-documentation setup used in the datalyzer project, scaled to this repository.
+Adds agent context and reference documentation, scaled to this repository.
 
 - **`CLAUDE.md`** (new) — lean operational reference loaded every session: project structure, the cleanup spine,
   in-use detection, configuration, scheduling and CLI architecture, mandatory safety/compatibility/dependency

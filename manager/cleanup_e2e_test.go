@@ -14,6 +14,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/digitalocean/godo"
 )
@@ -212,5 +213,21 @@ func TestRunCleanupRefusesWithoutSources(t *testing.T) {
 	cfg := NewConfig("reg")
 	if _, err := RunCleanup(context.Background(), cfg, "tok", cfg.Settings(nil), &bytes.Buffer{}); !errors.Is(err, ErrNoSources) {
 		t.Fatalf("err = %v", err)
+	}
+}
+
+// TestWaitForQuietPeriodWritesToRunWriter checks that the garbage-collection wait
+// reports to the run's writer (the daemon's logger, the CLI's output) and not to
+// the process's stdout. A cancelled context ends the wait before any API call.
+func TestWaitForQuietPeriodWritesToRunWriter(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	var out bytes.Buffer
+	rm := RegistryManager{waitPeriod: time.Minute}
+	if rm.WaitForQuietPeriod(ctx, &out) {
+		t.Fatal("WaitForQuietPeriod returned true for a cancelled context")
+	}
+	if !strings.Contains(out.String(), "Waiting for quiet period") {
+		t.Fatalf("expected the wait message on the run's writer, got %q", out.String())
 	}
 }
