@@ -3,7 +3,7 @@
 set -Eeuo pipefail
 
 # Set GO version
-GO_VERSION="1.23.4"
+GO_VERSION="1.27.5"
 
 # Set colors
 RED='\033[31m'

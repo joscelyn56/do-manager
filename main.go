@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"do-manager/cli"
 	"do-manager/manager"
 	"log"
 	"os"
@@ -9,7 +10,13 @@ import (
 	"time"
 )
 
+// With arguments, main runs the command line (see `go run . help`).
+// Without arguments, it runs one cleanup configured by environment variables.
 func main() {
+	if len(os.Args) > 1 {
+		os.Exit(cli.Main(os.Args[1:]))
+	}
+
 	ctx := context.TODO()
 	digitalOceanToken, tokenFound := os.LookupEnv("DIGITALOCEAN_TOKEN")
 	registry, registryFound := os.LookupEnv("REGISTRY")
@@ -64,5 +71,14 @@ func main() {
 		cleanupEnabled = ce
 	}
 
-	manager.RunContainerManager(ctx, digitalOceanToken, registry, maxImage, percentage, time.Duration(waitPeriod)*time.Minute, cleanupEnabled)
+	// Set but blank is an error, so an unset CI variable can't clean every repository.
+	var repositories []string
+	if v, found := os.LookupEnv("REPOSITORIES"); found {
+		repositories, err = cli.ParseRepos(registry, []string{v})
+		if err != nil {
+			log.Fatal("INVALID REPOSITORIES PROVIDED: ", err)
+		}
+	}
+
+	manager.RunContainerManager(ctx, digitalOceanToken, registry, maxImage, percentage, time.Duration(waitPeriod)*time.Minute, cleanupEnabled, repositories)
 }

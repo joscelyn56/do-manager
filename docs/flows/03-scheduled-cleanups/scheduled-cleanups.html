@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Scheduled Cleanups — DO Manager System Flows 03</title>
+<style>
+:root {--mono: ui-monospace, "SF Mono", "SFMono-Regular", "JetBrains Mono", "Menlo", monospace; --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+    --bg: #f5f7f6; --surface: #ffffff; --surface-2: #fafbfa;
+    --ink: #16211f; --muted: #55635f; --faint: #859390;
+    --line: #e3e8e6; --line-strong: #cfd8d5;
+    --accent: #1f6f97; --accent-ink: #175573; --accent-soft: #d6ebf4;
+    --h-blue: #3a5f8a; --h-blue-s: #e9eff6;
+    --h-indigo: #5b4b8a; --h-indigo-s: #ede9f6;
+    --h-teal: #1d7a56; --h-teal-s: #e2f2ea;
+    --h-amber: #9a6413; --h-amber-s: #f5eddd;
+    --h-wine: #9f1239; --h-wine-s: #f6e6ea;
+    --h-cyan: #0e7490; --h-cyan-s: #e0f0f4;
+    --s-ok: #15803d; --s-warn: #b45309; --s-bad: #9f1239; --s-info: #1d4ed8; --s-mute: #55635f;
+     }
+  @media (prefers-color-scheme: dark) { :root {
+    --bg: #0d1412; --surface: #131c1a; --surface-2: #101816;
+    --ink: #e7efec; --muted: #9bada8; --faint: #6d7f7a;
+    --line: #21302d; --line-strong: #2c3e3a;
+    --accent: #5cbbe0; --accent-ink: #87d1ee; --accent-soft: #0f2833;
+    --h-blue: #7ea3d0; --h-blue-s: #1a2536;
+    --h-indigo: #a394d8; --h-indigo-s: #221d33;
+    --h-teal: #4fc78e; --h-teal-s: #12281f;
+    --h-amber: #d6a54f; --h-amber-s: #2a2213;
+    --h-wine: #ee6f8c; --h-wine-s: #301820;
+    --h-cyan: #54c2d6; --h-cyan-s: #12272c;
+    --s-ok: #4ec27a; --s-warn: #e2953f; --s-bad: #ee6f8c; --s-info: #6f9bf5; --s-mute: #9bada8;
+     } }
+  :root[data-theme="light"] {
+    --bg: #f5f7f6; --surface: #ffffff; --surface-2: #fafbfa;
+    --ink: #16211f; --muted: #55635f; --faint: #859390;
+    --line: #e3e8e6; --line-strong: #cfd8d5;
+    --accent: #1f6f97; --accent-ink: #175573; --accent-soft: #d6ebf4;
+    --h-blue: #3a5f8a; --h-blue-s: #e9eff6;
+    --h-indigo: #5b4b8a; --h-indigo-s: #ede9f6;
+    --h-teal: #1d7a56; --h-teal-s: #e2f2ea;
+    --h-amber: #9a6413; --h-amber-s: #f5eddd;
+    --h-wine: #9f1239; --h-wine-s: #f6e6ea;
+    --h-cyan: #0e7490; --h-cyan-s: #e0f0f4;
+    --s-ok: #15803d; --s-warn: #b45309; --s-bad: #9f1239; --s-info: #1d4ed8; --s-mute: #55635f;
+     }
+  :root[data-theme="dark"] {
+    --bg: #0d1412; --surface: #131c1a; --surface-2: #101816;
+    --ink: #e7efec; --muted: #9bada8; --faint: #6d7f7a;
+    --line: #21302d; --line-strong: #2c3e3a;
+    --accent: #5cbbe0; --accent-ink: #87d1ee; --accent-soft: #0f2833;
+    --h-blue: #7ea3d0; --h-blue-s: #1a2536;
+    --h-indigo: #a394d8; --h-indigo-s: #221d33;
+    --h-teal: #4fc78e; --h-teal-s: #12281f;
+    --h-amber: #d6a54f; --h-amber-s: #2a2213;
+    --h-wine: #ee6f8c; --h-wine-s: #301820;
+    --h-cyan: #54c2d6; --h-cyan-s: #12272c;
+    --s-ok: #4ec27a; --s-warn: #e2953f; --s-bad: #ee6f8c; --s-info: #6f9bf5; --s-mute: #9bada8;
+     }
+
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--sans);
+    line-height: 1.6; -webkit-font-smoothing: antialiased; }
+  .wrap { max-width: 940px; margin: 0 auto; padding: 56px 24px 96px; }
+  code, .mono { font-family: var(--mono); font-size: 0.86em; }
+  code { background: var(--surface-2); border: 1px solid var(--line); padding: 0.08em 0.36em;
+    border-radius: 5px; color: var(--accent-ink); white-space: nowrap; }
+  a { color: var(--accent-ink); }
+  .eyebrow { font-family: var(--mono); font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase;
+    color: var(--accent); display: flex; gap: 10px; align-items: center; }
+  .eyebrow .num { background: var(--accent); color: var(--bg); border-radius: 5px; padding: 1px 7px; font-weight: 600; }
+  h1 { font-size: clamp(30px, 5vw, 46px); line-height: 1.08; letter-spacing: -0.02em; margin: 18px 0 0;
+    text-wrap: balance; font-weight: 680; }
+  .lede { font-size: clamp(17px, 2.4vw, 20px); color: var(--muted); max-width: 62ch; margin: 18px 0 0; }
+  .lede b { color: var(--ink); font-weight: 620; }
+  .meta { margin-top: 26px; display: flex; flex-wrap: wrap; gap: 8px 10px; font-family: var(--mono); font-size: 12.5px; }
+  .meta .chip { background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; color: var(--muted); }
+  .meta .chip b { color: var(--ink); font-weight: 600; }
+  .rule { height: 1px; background: var(--line); border: 0; margin: 44px 0; }
+  h2 { font-size: 13px; font-family: var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--faint);
+    margin: 0 0 20px; display: flex; align-items: center; gap: 12px; }
+  h2::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+  .section-title { font-size: 26px; letter-spacing: -0.01em; margin: 0 0 6px; font-weight: 640; }
+  .intro { color: var(--muted); max-width: 68ch; margin: 0 0 22px; }
+  .intro b { color: var(--ink); }
+  /* cards */
+  .cards { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+  .card { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); padding: 20px 22px;
+    border-top: 3px solid var(--bar, var(--accent)); }
+  .card h3 { margin: 0; font-size: 18px; display: flex; align-items: baseline; gap: 9px; flex-wrap: wrap; }
+  .card h3 .tag { font-family: var(--mono); font-size: 11px; letter-spacing: 0.05em; text-transform: uppercase;
+    color: var(--bar, var(--accent)); background: var(--barsoft, var(--accent-soft)); padding: 2px 8px; border-radius: 999px; }
+  .card p { margin: 12px 0 0; color: var(--muted); font-size: 15px; }
+  .card p:first-of-type { margin-top: 12px; }
+  /* spine timeline */
+  .spine { position: relative; margin-top: 8px; padding-left: 30px; }
+  .spine::before { content: ""; position: absolute; left: 8px; top: 6px; bottom: 6px; width: 2px;
+    background: var(--dot-line, var(--accent)); border-radius: 2px; opacity: 0.85; }
+  .stage { position: relative; padding: 4px 0 26px; }
+  .stage::before { content: ""; position: absolute; left: -30px; top: 6px; width: 18px; height: 18px; border-radius: 50%;
+    background: var(--surface); border: 2px solid var(--dot, var(--accent)); }
+  .stage .no { font-family: var(--mono); font-size: 11px; color: var(--dot, var(--accent)); position: absolute;
+    left: -30px; top: 9px; width: 18px; text-align: center; font-weight: 700; letter-spacing: -0.03em; }
+  .stage h4 { margin: 0; font-size: 17px; font-weight: 620; }
+  .stage h4 .who { font-family: var(--mono); font-size: 11px; font-weight: 500; color: var(--faint); font-style: normal; margin-left: 8px; }
+  .stage p { margin: 7px 0 0; color: var(--muted); font-size: 15px; max-width: 68ch; }
+  .stage .facts { margin: 12px 0 0; display: grid; gap: 5px; font-family: var(--mono); font-size: 12.5px; }
+  .stage .facts div { display: grid; grid-template-columns: 74px 1fr; gap: 10px; align-items: baseline; }
+  .stage .facts .k { color: var(--faint); text-transform: uppercase; letter-spacing: 0.06em; font-size: 10.5px; padding-top: 2px; }
+  .stage .facts .v { color: var(--muted); }
+  .stage .facts .v code { white-space: normal; }
+  .lanes { display: grid; grid-template-columns: 1fr 1fr; gap: 34px; }
+  .lane-head { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; font-size: 15px; font-weight: 620; }
+  .lane-head .pill { font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase;
+    padding: 3px 9px; border-radius: 999px; color: var(--dot, var(--accent)); background: var(--dot-soft, var(--accent-soft)); }
+  .merge { text-align: center; font-family: var(--mono); font-size: 12.5px; color: var(--accent); margin: 6px 0 30px; }
+  .merge b { color: var(--accent-ink); }
+  /* badges */
+  .chips { display: flex; flex-wrap: wrap; gap: 7px; margin: 2px 0 0; align-items: center; }
+  .st { font-family: var(--mono); font-size: 12px; padding: 3px 10px; border-radius: 999px; border: 1px solid; font-weight: 600;
+    color: var(--c, var(--accent)); border-color: var(--c, var(--accent)); white-space: nowrap; }
+  .st.sm { padding: 1px 7px; font-size: 11px; }
+  .st.ok { --c: var(--s-ok); } .st.warn { --c: var(--s-warn); } .st.bad { --c: var(--s-bad); }
+  .st.info { --c: var(--s-info); } .st.mute { --c: var(--s-mute); }
+  /* tables */
+  .tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; min-width: 520px; }
+  th, td { text-align: left; padding: 11px 15px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  thead th { font-family: var(--mono); font-size: 11px; letter-spacing: 0.07em; text-transform: uppercase; color: var(--faint);
+    background: var(--surface-2); font-weight: 600; white-space: nowrap; }
+  tbody tr:last-child td { border-bottom: 0; }
+  td .mono, td code { font-size: 12.5px; }
+  td:first-child { white-space: nowrap; }
+  .num-cell { font-variant-numeric: tabular-nums; }
+  /* callouts */
+  .callout { border: 1px solid var(--line); border-left: 3px solid var(--ci, var(--accent)); background: var(--surface);
+    border-radius: 10px; padding: 15px 18px; margin: 0 0 12px; }
+  .callout:last-child { margin-bottom: 0; }
+  .callout b { color: var(--ink); } .callout p { margin: 0; color: var(--muted); font-size: 14.5px; }
+  .callout.warn { --ci: var(--s-bad); }
+  .stack { display: grid; gap: 12px; }
+  /* e2e */
+  .e2e { border: 1px dashed var(--line-strong); border-radius: 12px; background: var(--surface-2); padding: 20px 22px;
+    font-family: var(--mono); font-size: 13px; line-height: 1.9; color: var(--muted); overflow-x: auto; }
+  .e2e b { color: var(--accent-ink); } .e2e .arr { color: var(--faint); padding: 0 4px; }
+  .foot { margin-top: 44px; padding-top: 20px; border-top: 1px solid var(--line); font-family: var(--mono); font-size: 12px;
+    color: var(--faint); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+  section { margin: 0; }
+  @media (max-width: 720px) { .lanes { grid-template-columns: 1fr; } .stage .facts div { grid-template-columns: 64px 1fr; } }
+  @media print { body { background: #fff; } .wrap { padding: 0; } .card, .tablewrap, .callout, .e2e { break-inside: avoid; } }
+</style></head><body>
+<div class="wrap">
+  <header>
+    <div class="eyebrow"><span class="num">03</span> DO Manager · System Flows</div>
+    <h1>Scheduled Cleanups</h1>
+    <p class="lede">A schedule is a named cron expression with optional overrides, saved in <code>do-manager.yaml</code>. The <b>daemon</b> turns the file&#x27;s schedules into robfig/cron entries and, when one fires, <b>re-reads the file</b> and runs the same cleanup spine as <code>clean_registry run</code> — never two at once.</p>
+    <div class="meta"><span class="chip"><b>Source</b> &nbsp;<code>manager/scheduler.go</code> · <code>manager/config.go</code> · <code>cli/cli.go</code></span><span class="chip"><b>Branch</b> &nbsp;develop</span><span class="chip"><b>Entry</b> &nbsp;<code>Daemon.Run</code> (<code>scheduler.go:31</code>)</span></div>
+  </header>
+  <hr class="rule" />
+  <section>
+    <h2>Defining a schedule</h2>
+    <div class="spine" style="--dot-line:var(--h-amber)">
+      <div class="stage" style="--dot:var(--h-amber)"><span class="no">1</span><h4><code>schedule add NAME --cron EXPR [overrides]</code></h4>
+        <p>The expression is checked with robfig/cron&#x27;s standard parser (5 fields, descriptors, <code>@every</code>, <code>CRON_TZ=</code>). Only override flags actually given are stored, so an unset flag keeps inheriting from <code>cleanup</code>. A schedule with the same name is replaced.</p>
+        <div class="facts"><div><span class="k">Code</span><span class="v"><code>cmdSchedule</code> <code>cli.go:542</code> · <code>ValidateCron</code> <code>config.go:271</code> (call <code>cli.go:585</code>) · <code>fs.Visit</code> <code>cli.go:593</code></span></div></div>
+      </div>
+      <div class="stage" style="--dot:var(--h-amber)"><span class="no">2</span><h4>Validated, atomic save</h4>
+        <p><code>Save</code> validates the whole config (duplicate names, every cron expression) and writes a temp file then renames it, so the daemon never reads a half-written file.</p>
+        <div class="facts"><div><span class="k">Code</span><span class="v"><code>Save</code> <code>config.go:180</code> · <code>Validate</code> <code>:205</code> (schedules <code>:247-251</code>)</span></div><div><span class="k">Writes</span><span class="v"><code>do-manager.yaml</code></span></div></div>
+      </div>
+      <div class="stage" style="--dot:var(--h-amber)"><span class="no">3</span><h4><code>schedule list</code></h4>
+        <p>Shows each schedule&#x27;s next run and its resolved settings.</p>
+        <div class="facts"><div><span class="k">Code</span><span class="v"><code>cli.go:573</code></span></div></div>
+      </div>
+    </div>
+  </section>
+  <hr class="rule" />
+  <section>
+    <h2>Daemon lifecycle</h2>
+    <div class="spine" style="--dot-line:var(--h-amber)">
+      <div class="stage" style="--dot:var(--h-amber)"><span class="no">1</span><h4>Start</h4>
+        <p>SIGINT/SIGTERM become context cancellation. <code>load</code> reads the config, refuses to start with no schedules or no token, registers each schedule and logs the next run times.</p>
+        <div class="facts"><div><span class="k">Code</span><span class="v"><code>Run</code> <code>scheduler.go:31</code> (<code>NotifyContext</code> <code>:35</code>, <code>load</code> <code>:39</code>) · <code>load</code> <code>:65</code> (no schedules <code>:70</code>, token <code>:73</code>, <code>AddFunc</code> <code>:79</code>, start <code>:83</code>)</span></div></div>
+      </div>
+      <div class="stage" style="--dot:var(--h-amber)"><span class="no">2</span><h4>SIGHUP — reload schedules</h4>
+        <p>Build a new cron from the file; if that fails, keep the old schedules and log the error; otherwise stop the old cron.</p>
+        <div class="facts"><div><span class="k">Code</span><span class="v"><code>scheduler.go:44</code> · <code>:53-60</code></span></div></div>
+      </div>
+      <div class="stage" style="--dot:var(--h-amber)"><span class="no">3</span><h4>SIGINT / SIGTERM — stop</h4>
+        <p>Stop scheduling and wait for a running cleanup to return. The cancelled context also ends a garbage-collection quiet-period wait.</p>
+        <div class="facts"><div><span class="k">Code</span><span class="v"><code>scheduler.go:49-52</code></span></div></div>
+      </div>
+    </div>
+  </section>
+  <hr class="rule" />
+  <section>
+    <h2>A scheduled run</h2>
+    <div class="spine" style="--dot-line:var(--h-amber)">
+      <div class="stage" style="--dot:var(--h-amber)"><span class="no">1</span><h4>Cron fires <span class="who">per schedule</span></h4>
+        <p>The entry calls <code>runSchedule(name)</code>.</p>
+        <div class="facts"><div><span class="k">Code</span><span class="v"><code>scheduler.go:79</code> → <code>runSchedule</code> <code>:92</code></span></div></div>
+      </div>
+      <div class="stage" style="--dot:var(--h-amber)"><span class="no">2</span><h4>No overlap</h4>
+        <p><code>TryLock</code> on the daemon&#x27;s mutex. If another cleanup holds it, this run is skipped and logged (<code>[name] skipped: another cleanup is still running</code>), never queued.</p>
+        <div class="facts"><div><span class="k">Code</span><span class="v"><code>scheduler.go:93-95</code></span></div></div>
+      </div>
+      <div class="stage" style="--dot:var(--h-amber)"><span class="no">3</span><h4>Re-read the config</h4>
+        <p><code>RunSchedule</code> loads the file again and finds the schedule by name, so source and setting edits made since the daemon started apply now.</p>
+        <div class="facts"><div><span class="k">Code</span><span class="v"><code>RunSchedule</code> <code>scheduler.go:107</code> · <code>FindSchedule</code> <code>:112</code> · token <code>:116</code></span></div></div>
+      </div>
+      <div class="stage" style="--dot:var(--h-amber)"><span class="no">4</span><h4>Resolve settings</h4>
+        <p><code>cleanup</code> values, then the schedule&#x27;s non-nil <code>keep_latest</code>, <code>percentage_threshold</code>, <code>garbage_collection</code>, and its <code>dry_run</code> and <code>repositories</code>.</p>
+        <div class="facts"><div><span class="k">Code</span><span class="v"><code>Settings</code> <code>config.go:297</code> (overrides <code>:308-325</code>)</span></div></div>
+      </div>
+      <div class="stage" style="--dot:var(--h-amber)"><span class="no">5</span><h4>Run the spine</h4>
+        <p><code>RunCleanup</code> with the daemon&#x27;s context (flow 01). With a schedule in the file, other runs leave garbage collection to it, so a scheduled run that deletes nothing still collects leftovers (flow 01). The result is logged as <code>[name] finished</code> or <code>[name] failed: …</code>; the daemon keeps running either way.</p>
+        <div class="facts"><div><span class="k">Code</span><span class="v"><code>scheduler.go:121</code> · log <code>:103</code> (finished) / <code>:100</code> (failed)</span></div></div>
+      </div>
+    </div>
+  </section>
+  <hr class="rule" />
+  <section>
+    <h2>Override reference</h2>
+    <p class="intro"><code>clean_registry run --schedule NAME</code> applies a schedule&#x27;s settings without the daemon — the system crontab route. Flags given on top override the schedule.</p>
+    <div class="tablewrap"><table><thead><tr><th>Setting</th><th>From `cleanup`</th><th>Schedule override</th><th>`run` flag</th></tr></thead><tbody><tr><td>Newest tags kept</td><td><code>keep_latest</code></td><td><code>keep_latest</code></td><td><code>--keep</code></td></tr><tr><td>Threshold %</td><td><code>percentage_threshold</code></td><td><code>percentage_threshold</code></td><td><code>--threshold</code></td></tr><tr><td>Garbage collection</td><td><code>garbage_collection</code></td><td><code>garbage_collection</code></td><td><code>--gc</code></td></tr><tr><td>Repositories cleaned</td><td><code>repositories</code> (unset: all)</td><td><code>repositories</code></td><td><code>--repo</code></td></tr><tr><td>Report only</td><td>—</td><td><code>dry_run</code></td><td><code>--dry-run</code></td></tr><tr><td>Quiet period, rollback history, app history</td><td>yes</td><td>—</td><td>—</td></tr></tbody></table></div>
+  </section>
+  <hr class="rule" />
+  <section>
+    <h2>Caveats worth knowing</h2>
+    <div class="stack">
+      <div class="callout"><p><b>Schedule changes need SIGHUP or a restart; everything else doesn&#x27;t.</b> Each run re-reads sources and settings, but the set of cron entries is built only at start and on SIGHUP.</p></div>
+      <div class="callout"><p><b>Run one daemon per registry.</b> The no-overlap lock is in memory; two daemons both run every schedule.</p></div>
+      <div class="callout"><p><b>A skipped run is not retried.</b> A long garbage-collection wait can make the next due run skip; space schedules accordingly.</p></div>
+      <div class="callout"><p><b>Times without <code>CRON_TZ=</code> use the daemon&#x27;s local time zone —</b> usually UTC in containers.</p></div>
+      <div class="callout"><p><b>System crontab has no overlap guard;</b> wrap entries in <code>flock</code> if they can overlap.</p></div>
+    </div>
+  </section>
+  <hr class="rule" />
+  <section>
+    <h2>One-line end-to-end · nightly at 03:00</h2>
+    <div class="e2e"><b>cron fires <code>0 3 * * *</code></b><span class="arr">→</span>runSchedule<span class="arr">→</span><b>TryLock</b><span class="arr">→</span>RunSchedule re-reads yaml<span class="arr">→</span>Settings(nightly)<span class="arr">→</span><b>RunCleanup</b><span class="arr">→</span>log <code>[nightly] finished</code><span class="arr">→</span>Unlock</div>
+  </section>
+  <hr class="rule" />
+  <div class="foot"><span>DO Manager · System Flows · 03 — Scheduled Cleanups</span><span>traced from source · branch develop</span></div>
+</div>
+</body></html>
