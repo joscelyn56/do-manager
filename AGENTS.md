@@ -19,7 +19,7 @@ then starts registry garbage collection. Runs once (CLI, CI step, env-driven `ma
 | End-to-end narrative | `docs/flows/` — 01 cleanup run, 02 in-use detection, 03 scheduled cleanups |
 
 ## Project Structure
-- Go `1.23.0`. `main.go` (env-driven run; CLI when given arguments), `cmd/clean_registry.go` (CLI binary),
+- Go `1.23.0` language, built with toolchain `1.27.5`. `main.go` (env-driven run; CLI when given arguments), `cmd/clean_registry.go` (CLI binary),
   `cli/cli.go` (all commands + legacy flags), `manager/` (all behaviour, one package), `scripts/` (legacy wrappers)
 
 ## Architecture
@@ -59,7 +59,8 @@ then starts registry garbage collection. Runs once (CLI, CI step, env-driven `ma
 ### Compatibility
 - `scripts/run.sh`, the legacy `-token -registry -count -percentage -wait -cleanup` flags and env-driven
   `go run main.go` keep working (`RunContainerManager`); with a config file present they also apply its sources
-- Stay within the Go 1.23 stdlib
+- Stay within the Go 1.23 stdlib. Security updates to Go move the toolchain pins together: `go.mod` (`toolchain`),
+  `scripts/build.sh` (`GO_VERSION`), the Dockerfile example in `docs/deployment.md`
 
 ### Dependencies
 - Only `digitalocean/godo`, `robfig/cron/v3`, `gopkg.in/yaml.v3`. **No client-go** — extend `kubeObject` /

@@ -2,7 +2,7 @@ module do-manager
 
 go 1.23.0
 
-toolchain go1.23.4
+toolchain go1.27.5
 
 require (
 	github.com/digitalocean/godo v1.151.0

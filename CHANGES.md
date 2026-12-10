@@ -1,5 +1,16 @@
 # DO Manager Changelog
 
+## Phase 13 — Go 1.27.5 security update
+
+- **The build pinned Go 1.23.4, which no longer gets security fixes**: `govulncheck` found 43 known standard-library
+  vulnerabilities in code this project calls. Go 1.27.5 (2026-12-08) also fixes six newer CVEs (CVE-2026-97044,
+  97047, 97048, 97049, 97050, 97053) that the vulnerability database did not list yet.
+- **Fix:** toolchain `go1.23.4` → `go1.27.5` in `go.mod`, `GO_VERSION` in `scripts/build.sh`, and the Dockerfile
+  example (`docs/deployment.md`). The language version stays `go 1.23.0`. No code changes.
+- `scripts/build.sh` installs Go only when none is found, and the `golang` Docker images ignore the `toolchain`
+  line, so the image tag has to be updated by hand.
+- **Docs:** `AGENTS.md`, `docs/architecture.md`. **Tests:** existing suite, plus a `govulncheck` scan on Go 1.27.5.
+
 ## Phase 12 — Garbage-collection wait reports to the run's output
 
 - **`WaitForQuietPeriod` printed straight to stdout**, so under the daemon its progress lines ("Waiting for quiet

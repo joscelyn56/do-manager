@@ -81,7 +81,7 @@ Detail: [Cleanup](cleanup.md); narrative with line references: [flow 01](flows/0
 ## Dependencies
 
 `github.com/digitalocean/godo` (DO API), `github.com/robfig/cron/v3` (schedules), `gopkg.in/yaml.v3` (config).
-Module `go 1.23.0`.
+Module `go 1.23.0`, built with toolchain `go1.27.5`.
 
 ## Open follow-ups
 
