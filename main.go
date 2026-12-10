@@ -71,5 +71,14 @@ func main() {
 		cleanupEnabled = ce
 	}
 
-	manager.RunContainerManager(ctx, digitalOceanToken, registry, maxImage, percentage, time.Duration(waitPeriod)*time.Minute, cleanupEnabled)
+	// Set but blank is an error, so an unset CI variable can't clean every repository.
+	var repositories []string
+	if v, found := os.LookupEnv("REPOSITORIES"); found {
+		repositories, err = cli.ParseRepos(registry, []string{v})
+		if err != nil {
+			log.Fatal("INVALID REPOSITORIES PROVIDED: ", err)
+		}
+	}
+
+	manager.RunContainerManager(ctx, digitalOceanToken, registry, maxImage, percentage, time.Duration(waitPeriod)*time.Minute, cleanupEnabled, repositories)
 }

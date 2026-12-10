@@ -8,6 +8,7 @@ Code: `manager/scheduler.go`.
 clean_registry schedule add nightly --cron "0 3 * * *"
 clean_registry schedule add weekly-deep --cron "CRON_TZ=Europe/London 0 4 * * 0" --keep 1 --threshold 0
 clean_registry schedule add report --cron @hourly --dry-run
+clean_registry schedule add api-hourly --cron @hourly --repo my-api
 ```
 
 Cron syntax is robfig/cron's standard parser (`cron.ParseStandard`):
@@ -20,7 +21,13 @@ Cron syntax is robfig/cron's standard parser (`cron.ParseStandard`):
 | Time zone prefix | `CRON_TZ=America/New_York 0 3 * * *` (otherwise the daemon's local time; UTC in most containers) |
 
 A schedule's `keep_latest`, `percentage_threshold`, `garbage_collection` and `dry_run` override `cleanup` for its
-runs only. `schedule list` shows each schedule's next run and resolved settings.
+runs only, and `repositories` (`--repo`, repeatable) limits it to those repositories instead
+of `cleanup.repositories`. `schedule list` shows each schedule's next run and resolved settings.
+
+## Schedules and garbage collection
+
+Once a schedule exists, other runs delete tags but leave garbage collection to it, unless the schedule is a dry run
+or has it turned off. See [Cleanup](cleanup.md#with-a-schedule-configured).
 
 ## The daemon
 

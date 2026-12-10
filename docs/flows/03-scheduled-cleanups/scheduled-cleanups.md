@@ -16,20 +16,20 @@ A schedule is a named cron expression with optional overrides, saved in `do-mana
 
 The expression is checked with robfig/cron's standard parser (5 fields, descriptors, `@every`, `CRON_TZ=`). Only override flags actually given are stored, so an unset flag keeps inheriting from `cleanup`. A schedule with the same name is replaced.
 
-- **Code:** `cmdSchedule` `cli.go:481` · `ValidateCron` `config.go:251` (call `cli.go:522`) · `fs.Visit` `cli.go:526`
+- **Code:** `cmdSchedule` `cli.go:542` · `ValidateCron` `config.go:271` (call `cli.go:585`) · `fs.Visit` `cli.go:593`
 
 ### 2 · Validated, atomic save
 
 `Save` validates the whole config (duplicate names, every cron expression) and writes a temp file then renames it, so the daemon never reads a half-written file.
 
-- **Code:** `Save` `config.go:170` · `Validate` `:195` (schedules `:232-236`)
+- **Code:** `Save` `config.go:180` · `Validate` `:205` (schedules `:247-251`)
 - **Writes:** `do-manager.yaml`
 
 ### 3 · `schedule list`
 
 Shows each schedule's next run and its resolved settings.
 
-- **Code:** `cli.go:510`
+- **Code:** `cli.go:573`
 
 ---
 
@@ -77,13 +77,13 @@ The entry calls `runSchedule(name)`.
 
 ### 4 · Resolve settings
 
-`cleanup` values, then the schedule's non-nil `keep_latest`, `percentage_threshold`, `garbage_collection`, and its `dry_run`.
+`cleanup` values, then the schedule's non-nil `keep_latest`, `percentage_threshold`, `garbage_collection`, and its `dry_run` and `repositories`.
 
-- **Code:** `Settings` `config.go:277` (overrides `:287-297`)
+- **Code:** `Settings` `config.go:297` (overrides `:308-325`)
 
 ### 5 · Run the spine
 
-`RunCleanup` with the daemon's context (flow 01). The result is logged as `[name] finished` or `[name] failed: …`; the daemon keeps running either way.
+`RunCleanup` with the daemon's context (flow 01). With a schedule in the file, other runs leave garbage collection to it, so a scheduled run that deletes nothing still collects leftovers (flow 01). The result is logged as `[name] finished` or `[name] failed: …`; the daemon keeps running either way.
 
 - **Code:** `scheduler.go:121` · log `:103` (finished) / `:100` (failed)
 
@@ -98,6 +98,7 @@ The entry calls `runSchedule(name)`.
 | Newest tags kept | `keep_latest` | `keep_latest` | `--keep` |
 | Threshold % | `percentage_threshold` | `percentage_threshold` | `--threshold` |
 | Garbage collection | `garbage_collection` | `garbage_collection` | `--gc` |
+| Repositories cleaned | `repositories` (unset: all) | `repositories` | `--repo` |
 | Report only | — | `dry_run` | `--dry-run` |
 | Quiet period, rollback history, app history | yes | — | — |
 

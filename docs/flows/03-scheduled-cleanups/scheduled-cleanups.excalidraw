@@ -62,14 +62,14 @@
          "title": "`schedule add NAME --cron EXPR [overrides]`",
          "body": "The expression is checked with robfig/cron's standard parser (5 fields, descriptors, `@every`, `CRON_TZ=`). Only override flags actually given are stored, so an unset flag keeps inheriting from `cleanup`. A schedule with the same name is replaced.",
          "facts": {
-          "Code": "`cmdSchedule` `cli.go:481` \u00b7 `ValidateCron` `config.go:251` (call `cli.go:522`) \u00b7 `fs.Visit` `cli.go:526`"
+          "Code": "`cmdSchedule` `cli.go:542` \u00b7 `ValidateCron` `config.go:271` (call `cli.go:585`) \u00b7 `fs.Visit` `cli.go:593`"
          }
         },
         {
          "title": "Validated, atomic save",
          "body": "`Save` validates the whole config (duplicate names, every cron expression) and writes a temp file then renames it, so the daemon never reads a half-written file.",
          "facts": {
-          "Code": "`Save` `config.go:170` \u00b7 `Validate` `:195` (schedules `:232-236`)",
+          "Code": "`Save` `config.go:180` \u00b7 `Validate` `:205` (schedules `:247-251`)",
           "Writes": "`do-manager.yaml`"
          }
         },
@@ -77,7 +77,7 @@
          "title": "`schedule list`",
          "body": "Shows each schedule's next run and its resolved settings.",
          "facts": {
-          "Code": "`cli.go:510`"
+          "Code": "`cli.go:573`"
          }
         }
        ]
@@ -137,14 +137,14 @@
         },
         {
          "title": "Resolve settings",
-         "body": "`cleanup` values, then the schedule's non-nil `keep_latest`, `percentage_threshold`, `garbage_collection`, and its `dry_run`.",
+         "body": "`cleanup` values, then the schedule's non-nil `keep_latest`, `percentage_threshold`, `garbage_collection`, and its `dry_run` and `repositories`.",
          "facts": {
-          "Code": "`Settings` `config.go:277` (overrides `:287-297`)"
+          "Code": "`Settings` `config.go:297` (overrides `:308-325`)"
          }
         },
         {
          "title": "Run the spine",
-         "body": "`RunCleanup` with the daemon's context (flow 01). The result is logged as `[name] finished` or `[name] failed: \u2026`; the daemon keeps running either way.",
+         "body": "`RunCleanup` with the daemon's context (flow 01). With a schedule in the file, other runs leave garbage collection to it, so a scheduled run that deletes nothing still collects leftovers (flow 01). The result is logged as `[name] finished` or `[name] failed: \u2026`; the daemon keeps running either way.",
          "facts": {
           "Code": "`scheduler.go:121` \u00b7 log `:103` (finished) / `:100` (failed)"
          }
@@ -178,6 +178,12 @@
          "`garbage_collection`",
          "`garbage_collection`",
          "`--gc`"
+        ],
+        [
+         "Repositories cleaned",
+         "`repositories` (unset: all)",
+         "`repositories`",
+         "`--repo`"
         ],
         [
          "Report only",

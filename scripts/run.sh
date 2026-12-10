@@ -16,6 +16,7 @@ COUNT=$3
 PERCENTAGE_THRESHOLD=$4
 WAIT_PERIOD=${5:-10}
 CLEANUP_ENABLED=${6:-true}
+# Optional seventh argument: the repositories to clean, comma-separated (default: all)
 
 # Check if the first argument is a string
 case $TOKEN in
@@ -57,7 +58,7 @@ then
 fi
 
 # Run script
-"$FILEPATH" -token "$TOKEN" -registry "$REGISTRY" -count "$COUNT" -percentage "$PERCENTAGE_THRESHOLD" -wait "$WAIT_PERIOD" -cleanup="$CLEANUP_ENABLED"
+"$FILEPATH" -token "$TOKEN" -registry "$REGISTRY" -count "$COUNT" -percentage "$PERCENTAGE_THRESHOLD" -wait "$WAIT_PERIOD" -cleanup="$CLEANUP_ENABLED" ${7+"-repo=$7"}
 
 # Remove created script file
 rm -f "$FILEPATH"

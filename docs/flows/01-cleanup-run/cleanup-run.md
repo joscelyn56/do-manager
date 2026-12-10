@@ -4,7 +4,7 @@ Every cleanup — a CLI `run`, a scheduled run, a legacy `-token` call, an env-d
 
 - **Source:** `manager/index.go` · `manager/manager.go` · `cli/cli.go` · `main.go`
 - **Branch:** develop
-- **Entry:** `RunCleanup` (`index.go:113`)
+- **Entry:** `RunCleanup` (`index.go:116`)
 
 **Diagram:** [cleanup-run.excalidraw](cleanup-run.excalidraw) (open at excalidraw.com) · **Styled page:** [cleanup-run.html](cleanup-run.html)
 
@@ -12,14 +12,14 @@ Every cleanup — a CLI `run`, a scheduled run, a legacy `-token` call, an env-d
 
 ## Four ways in, one spine
 
-Every entry point ends in `RunCleanup`. They differ only in where the settings come from. `RunContainerManager` builds a config from its arguments and, if `do-manager.yaml` exists, takes its sources (`index.go:244`). Without one it sets `AllowWithoutSources` after a warning (`:260`) — the old keep-the-newest-N behaviour.
+Every entry point ends in `RunCleanup`. They differ only in where the settings come from. `RunContainerManager` builds a config from its arguments and, if `do-manager.yaml` exists, takes its sources and `cleanup.repositories` (`index.go:292`). Without one it sets `AllowWithoutSources` after a warning (`:317`) — the old keep-the-newest-N behaviour.
 
 | Entry | Settings from | Path to the spine |
 |---|---|---|
-| `clean_registry run` | `do-manager.yaml` + run flags (only those given, `fs.Visit` `cli.go:193`) | `cmdRun` `cli.go:170` → `RunCleanup` |
+| `clean_registry run` | `do-manager.yaml` + run flags (only those given, `fs.Visit` `cli.go:248`) | `cmdRun` `cli.go:214` → `RunCleanup` |
 | `daemon` schedule | `do-manager.yaml` re-read each run + schedule overrides | `runSchedule` → `RunSchedule` `scheduler.go:107` → `RunCleanup` `:121` (flow 03) |
-| `clean_registry -token …` | legacy flags (first arg starts with `-`, `cli.go:70`) | `legacy` `cli.go:573` → `RunContainerManager` `index.go:241` |
-| `go run main.go` | env vars (`REGISTRY`, `MAX_IMAGE_COUNT`, …) | `main.go:74` → `RunContainerManager` |
+| `clean_registry -token …` | legacy flags, including `-repo` (first arg starts with `-`, `cli.go:74`) | `legacy` `cli.go:640` → `RunContainerManager` `index.go:288` |
+| `go run main.go` | env vars (`REGISTRY`, `MAX_IMAGE_COUNT`, `REPOSITORIES`, …) | `main.go:83` → `RunContainerManager` |
 
 ---
 
@@ -29,82 +29,82 @@ Every entry point ends in `RunCleanup`. They differ only in where the settings c
 
 No cluster, app or pin configured, and `allow_without_sources` not set → return `ErrNoSources`. With nothing to check against, every tag beyond the newest N would look unused.
 
-- **Code:** `index.go:115` · `HasSources` `config.go:262`
+- **Code:** `index.go:118` · `HasSources` `config.go:282`
 - **Writes:** nothing
 
 ### 2 · Collect in-use — *fail closed*
 
 `CollectInUse` fills one `InUseSet` from pins, then each cluster, then each app (flow 02). The first source error returns `"…; nothing was deleted"`. A partial set is never used.
 
-- **Code:** `index.go:120-122` · `CollectInUse` `:64`
+- **Code:** `index.go:123-125` · `CollectInUse` `:65`
 - **Reads:** DO Kubernetes + Apps APIs, each cluster's API server
 
 ### 3 · List the registry
 
-Every repository (`ListRepositoriesV2`, page-token pagination), every tag (100 per page). Usage = Σ `compressed_size_bytes` ÷ the tier's `included_storage_bytes`, rounded up; no included storage counts as 100%.
+Every repository (`ListRepositoriesV2`, page-token pagination), every tag (100 per page). Usage = Σ `compressed_size_bytes` ÷ the tier's `included_storage_bytes`, rounded up; no included storage counts as 100%. A `--repo` name the registry doesn't have ends the run here.
 
-- **Code:** `index.go:125-150` · `ListRepositories` `manager.go:64` · `ListTags` `:92` · `GetAllocatedSubscriptionMemory` `:52`
+- **Code:** `index.go:128-157` · `ListRepositories` `manager.go:71` · `checkRepositories` `index.go:133` · `ListTags` `manager.go:99` · `GetAllocatedSubscriptionMemory` `:59`
 
 ### 4 · Plan — *pure*
 
-`PlanCleanup` sorts each repository's tags newest first by push time itself, then keeps in-use tags, keeps the `keep_latest` newest, and marks the rest for deletion. The plan is printed as a table with a reason per tag.
+With `--repo`, a schedule's `repositories` or `cleanup.repositories`, only those repositories' tags are planned. `PlanCleanup` sorts each repository's tags newest first by push time itself, then keeps in-use tags, keeps the `keep_latest` newest, and marks the rest for deletion. The plan is printed as a table with a reason per tag.
 
-- **Code:** `index.go:154` · `PlanCleanup` `:27` (sort `:41`, in-use `:50`, newest `:52`) · `printPlan` `:221`
+- **Code:** `index.go:164` · `filterTags` `:339` · `PlanCleanup` `:28` (sort `:42`, in-use `:51`, newest `:53`) · `printPlan` `:268`
 
 ### 5 · Threshold — *may stop here*
 
 Usage at or below `percentage_threshold` → stop; nothing deleted. `0` always proceeds.
 
-- **Code:** `index.go:162`
+- **Code:** `index.go:172`
 
 ### 6 · Dry run — *may stop here*
 
 Report how many tags would be deleted and stop.
 
-- **Code:** `index.go:166`
+- **Code:** `index.go:179`
 
 ### 7 · Delete
 
 Tag by tag. A failed deletion is counted and joined into the returned error; the others continue. Deleting a tag removes only the name — the manifest goes at the next garbage collection, and only if no other tag points at it.
 
-- **Code:** `index.go:176` · `DeleteTag` `manager.go:30` (204/200 expected)
+- **Code:** `index.go:196` · `DeleteTag` `manager.go:31` (204/200 expected)
 - **Writes:** `DELETE /v2/registry/{registry}/repositories/{repo}/tags/{tag}`
 
 ---
 
 ## Garbage collection — only after deletions
 
-Garbage collection makes the registry **read-only** while it runs. So it starts only when this run deleted at least one tag (`index.go:189`), and only after pushes have settled.
+Garbage collection makes the registry **read-only** while it runs. If the config file has a schedule that collects, other runs leave it to that schedule. Otherwise it starts only when this run deleted at least one tag, or a scheduled run finds untagged manifests and no collection in the last 20 hours (`needsLeftoverGC` `manager.go:224`) (`collectGarbage` `index.go:219`), and only after pushes have settled.
 
 ### 1 · Enabled?
 
 `garbage_collection: false` (or `--gc=false`, `-cleanup=false`, `CLEANUP_ENABLED=false`) → say so and stop. Deleted tags then free space at the next collection.
 
-- **Code:** `runGarbageCollection` `index.go:195`
+- **Code:** `runGarbageCollection` `index.go:242`
 
 ### 2 · Already running?
 
-An active garbage collection → stop.
+An active garbage collection, or an API error that leaves it unknown → stop. `RunCleanup` also checks before the first delete: if one is running then, the run only deletes.
 
-- **Code:** `index.go:200` · `GetActiveGarbageCollection` `manager.go:41`
+- **Code:** `index.go:247` · `GetActiveGarbageCollection` `manager.go:45`
 
 ### 3 · Wait for a push quiet period — *can take a while*
 
-Poll every half `wait_period` (minimum 30 s) until no repository's latest manifest is newer than `wait_period`. `0` skips. Returns false if the context is cancelled (daemon stopping).
+Wait `wait_period`, checking for pushes every half period (at most 30 s apart). A push since the wait began ends it: no garbage collection, and the run succeeds, because the run that push leads to will start it. `0` skips. Also ends if the context is cancelled (daemon stopping).
 
-- **Code:** `index.go:204` · `WaitForQuietPeriod` `manager.go:156` · `HasRecentPushActivity` `:124`
+- **Code:** `index.go:251` · `WaitForQuietPeriod` `manager.go:169` · `latestPush` `:131`
 
 ### 4 · Re-check
 
-Another run may have started garbage collection during the wait.
+Another run may have started garbage collection during the wait. Only a clear "none" (404) goes on.
 
-- **Code:** `index.go:208`
+- **Code:** `index.go:255`
 
 ### 5 · Start
 
 Type `untagged manifests and unreferenced blobs`. A failure to start is printed; the run itself still succeeds.
 
-- **Code:** `index.go:212` · `StartGarbageCollection` `manager.go:190`
+- **Code:** `index.go:259` · `StartGarbageCollection` `manager.go:259`
 
 ---
 
@@ -122,7 +122,7 @@ Type `untagged manifests and unreferenced blobs`. A failure to start is printed;
 
 | Report field | Meaning |
 |---|---|
-| `Tags` | tags seen across all repositories |
+| `Tags` | tags seen across all repositories, including ones `--repo` leaves out |
 | `ToDelete` | tags the plan marked for deletion |
 | `Deleted` / `Failed` | deletions that succeeded / failed |
 | `UsagePercent` | registry usage, rounded up |

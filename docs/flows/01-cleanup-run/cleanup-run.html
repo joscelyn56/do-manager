@@ -151,13 +151,13 @@
     <div class="eyebrow"><span class="num">01</span> DO Manager · System Flows</div>
     <h1>Cleanup Run</h1>
     <p class="lede">Every cleanup — a CLI <code>run</code>, a scheduled run, a legacy <code>-token</code> call, an env-driven <code>main.go</code> — rides <b>one spine</b>, <code>manager.RunCleanup</code>: gate on sources → collect what&#x27;s in use → list the registry → plan → threshold / dry-run → delete → garbage-collect. The safety property lives in the ordering: <b>everything that could make an image look unused is read before the first delete</b>, and any failure up to that point ends the run with nothing deleted.</p>
-    <div class="meta"><span class="chip"><b>Source</b> &nbsp;<code>manager/index.go</code> · <code>manager/manager.go</code> · <code>cli/cli.go</code> · <code>main.go</code></span><span class="chip"><b>Branch</b> &nbsp;develop</span><span class="chip"><b>Entry</b> &nbsp;<code>RunCleanup</code> (<code>index.go:113</code>)</span></div>
+    <div class="meta"><span class="chip"><b>Source</b> &nbsp;<code>manager/index.go</code> · <code>manager/manager.go</code> · <code>cli/cli.go</code> · <code>main.go</code></span><span class="chip"><b>Branch</b> &nbsp;develop</span><span class="chip"><b>Entry</b> &nbsp;<code>RunCleanup</code> (<code>index.go:116</code>)</span></div>
   </header>
   <hr class="rule" />
   <section>
     <h2>Four ways in, one spine</h2>
-    <p class="intro">Every entry point ends in <code>RunCleanup</code>. They differ only in where the settings come from. <code>RunContainerManager</code> builds a config from its arguments and, if <code>do-manager.yaml</code> exists, takes its sources (<code>index.go:244</code>). Without one it sets <code>AllowWithoutSources</code> after a warning (<code>:260</code>) — the old keep-the-newest-N behaviour.</p>
-    <div class="tablewrap"><table><thead><tr><th>Entry</th><th>Settings from</th><th>Path to the spine</th></tr></thead><tbody><tr><td><code>clean_registry run</code></td><td><code>do-manager.yaml</code> + run flags (only those given, <code>fs.Visit</code> <code>cli.go:193</code>)</td><td><code>cmdRun</code> <code>cli.go:170</code> → <code>RunCleanup</code></td></tr><tr><td><code>daemon</code> schedule</td><td><code>do-manager.yaml</code> re-read each run + schedule overrides</td><td><code>runSchedule</code> → <code>RunSchedule</code> <code>scheduler.go:107</code> → <code>RunCleanup</code> <code>:121</code> (flow 03)</td></tr><tr><td><code>clean_registry -token …</code></td><td>legacy flags (first arg starts with <code>-</code>, <code>cli.go:70</code>)</td><td><code>legacy</code> <code>cli.go:573</code> → <code>RunContainerManager</code> <code>index.go:241</code></td></tr><tr><td><code>go run main.go</code></td><td>env vars (<code>REGISTRY</code>, <code>MAX_IMAGE_COUNT</code>, …)</td><td><code>main.go:74</code> → <code>RunContainerManager</code></td></tr></tbody></table></div>
+    <p class="intro">Every entry point ends in <code>RunCleanup</code>. They differ only in where the settings come from. <code>RunContainerManager</code> builds a config from its arguments and, if <code>do-manager.yaml</code> exists, takes its sources and <code>cleanup.repositories</code> (<code>index.go:292</code>). Without one it sets <code>AllowWithoutSources</code> after a warning (<code>:317</code>) — the old keep-the-newest-N behaviour.</p>
+    <div class="tablewrap"><table><thead><tr><th>Entry</th><th>Settings from</th><th>Path to the spine</th></tr></thead><tbody><tr><td><code>clean_registry run</code></td><td><code>do-manager.yaml</code> + run flags (only those given, <code>fs.Visit</code> <code>cli.go:248</code>)</td><td><code>cmdRun</code> <code>cli.go:214</code> → <code>RunCleanup</code></td></tr><tr><td><code>daemon</code> schedule</td><td><code>do-manager.yaml</code> re-read each run + schedule overrides</td><td><code>runSchedule</code> → <code>RunSchedule</code> <code>scheduler.go:107</code> → <code>RunCleanup</code> <code>:121</code> (flow 03)</td></tr><tr><td><code>clean_registry -token …</code></td><td>legacy flags, including <code>-repo</code> (first arg starts with <code>-</code>, <code>cli.go:74</code>)</td><td><code>legacy</code> <code>cli.go:640</code> → <code>RunContainerManager</code> <code>index.go:288</code></td></tr><tr><td><code>go run main.go</code></td><td>env vars (<code>REGISTRY</code>, <code>MAX_IMAGE_COUNT</code>, <code>REPOSITORIES</code>, …)</td><td><code>main.go:83</code> → <code>RunContainerManager</code></td></tr></tbody></table></div>
   </section>
   <hr class="rule" />
   <section>
@@ -165,58 +165,58 @@
     <div class="spine" style="--dot-line:var(--h-teal)">
       <div class="stage" style="--dot:var(--h-teal)"><span class="no">1</span><h4>Source gate <span class="who">before any API call</span></h4>
         <p>No cluster, app or pin configured, and <code>allow_without_sources</code> not set → return <code>ErrNoSources</code>. With nothing to check against, every tag beyond the newest N would look unused.</p>
-        <div class="facts"><div><span class="k">Code</span><span class="v"><code>index.go:115</code> · <code>HasSources</code> <code>config.go:262</code></span></div><div><span class="k">Writes</span><span class="v">nothing</span></div></div>
+        <div class="facts"><div><span class="k">Code</span><span class="v"><code>index.go:118</code> · <code>HasSources</code> <code>config.go:282</code></span></div><div><span class="k">Writes</span><span class="v">nothing</span></div></div>
       </div>
       <div class="stage" style="--dot:var(--h-teal)"><span class="no">2</span><h4>Collect in-use <span class="who">fail closed</span></h4>
         <p><code>CollectInUse</code> fills one <code>InUseSet</code> from pins, then each cluster, then each app (flow 02). The first source error returns <code>&quot;…; nothing was deleted&quot;</code>. A partial set is never used.</p>
-        <div class="facts"><div><span class="k">Code</span><span class="v"><code>index.go:120-122</code> · <code>CollectInUse</code> <code>:64</code></span></div><div><span class="k">Reads</span><span class="v">DO Kubernetes + Apps APIs, each cluster&#x27;s API server</span></div></div>
+        <div class="facts"><div><span class="k">Code</span><span class="v"><code>index.go:123-125</code> · <code>CollectInUse</code> <code>:65</code></span></div><div><span class="k">Reads</span><span class="v">DO Kubernetes + Apps APIs, each cluster&#x27;s API server</span></div></div>
       </div>
       <div class="stage" style="--dot:var(--h-teal)"><span class="no">3</span><h4>List the registry</h4>
-        <p>Every repository (<code>ListRepositoriesV2</code>, page-token pagination), every tag (100 per page). Usage = Σ <code>compressed_size_bytes</code> ÷ the tier&#x27;s <code>included_storage_bytes</code>, rounded up; no included storage counts as 100%.</p>
-        <div class="facts"><div><span class="k">Code</span><span class="v"><code>index.go:125-150</code> · <code>ListRepositories</code> <code>manager.go:64</code> · <code>ListTags</code> <code>:92</code> · <code>GetAllocatedSubscriptionMemory</code> <code>:52</code></span></div></div>
+        <p>Every repository (<code>ListRepositoriesV2</code>, page-token pagination), every tag (100 per page). Usage = Σ <code>compressed_size_bytes</code> ÷ the tier&#x27;s <code>included_storage_bytes</code>, rounded up; no included storage counts as 100%. A <code>--repo</code> name the registry doesn&#x27;t have ends the run here.</p>
+        <div class="facts"><div><span class="k">Code</span><span class="v"><code>index.go:128-157</code> · <code>ListRepositories</code> <code>manager.go:71</code> · <code>checkRepositories</code> <code>index.go:133</code> · <code>ListTags</code> <code>manager.go:99</code> · <code>GetAllocatedSubscriptionMemory</code> <code>:59</code></span></div></div>
       </div>
       <div class="stage" style="--dot:var(--h-teal)"><span class="no">4</span><h4>Plan <span class="who">pure</span></h4>
-        <p><code>PlanCleanup</code> sorts each repository&#x27;s tags newest first by push time itself, then keeps in-use tags, keeps the <code>keep_latest</code> newest, and marks the rest for deletion. The plan is printed as a table with a reason per tag.</p>
-        <div class="facts"><div><span class="k">Code</span><span class="v"><code>index.go:154</code> · <code>PlanCleanup</code> <code>:27</code> (sort <code>:41</code>, in-use <code>:50</code>, newest <code>:52</code>) · <code>printPlan</code> <code>:221</code></span></div></div>
+        <p>With <code>--repo</code>, a schedule&#x27;s <code>repositories</code> or <code>cleanup.repositories</code>, only those repositories&#x27; tags are planned. <code>PlanCleanup</code> sorts each repository&#x27;s tags newest first by push time itself, then keeps in-use tags, keeps the <code>keep_latest</code> newest, and marks the rest for deletion. The plan is printed as a table with a reason per tag.</p>
+        <div class="facts"><div><span class="k">Code</span><span class="v"><code>index.go:164</code> · <code>filterTags</code> <code>:339</code> · <code>PlanCleanup</code> <code>:28</code> (sort <code>:42</code>, in-use <code>:51</code>, newest <code>:53</code>) · <code>printPlan</code> <code>:268</code></span></div></div>
       </div>
       <div class="stage" style="--dot:var(--h-teal)"><span class="no">5</span><h4>Threshold <span class="who">may stop here</span></h4>
         <p>Usage at or below <code>percentage_threshold</code> → stop; nothing deleted. <code>0</code> always proceeds.</p>
-        <div class="facts"><div><span class="k">Code</span><span class="v"><code>index.go:162</code></span></div></div>
+        <div class="facts"><div><span class="k">Code</span><span class="v"><code>index.go:172</code></span></div></div>
       </div>
       <div class="stage" style="--dot:var(--h-teal)"><span class="no">6</span><h4>Dry run <span class="who">may stop here</span></h4>
         <p>Report how many tags would be deleted and stop.</p>
-        <div class="facts"><div><span class="k">Code</span><span class="v"><code>index.go:166</code></span></div></div>
+        <div class="facts"><div><span class="k">Code</span><span class="v"><code>index.go:179</code></span></div></div>
       </div>
       <div class="stage" style="--dot:var(--h-teal)"><span class="no">7</span><h4>Delete</h4>
         <p>Tag by tag. A failed deletion is counted and joined into the returned error; the others continue. Deleting a tag removes only the name — the manifest goes at the next garbage collection, and only if no other tag points at it.</p>
-        <div class="facts"><div><span class="k">Code</span><span class="v"><code>index.go:176</code> · <code>DeleteTag</code> <code>manager.go:30</code> (204/200 expected)</span></div><div><span class="k">Writes</span><span class="v"><code>DELETE /v2/registry/{registry}/repositories/{repo}/tags/{tag}</code></span></div></div>
+        <div class="facts"><div><span class="k">Code</span><span class="v"><code>index.go:196</code> · <code>DeleteTag</code> <code>manager.go:31</code> (204/200 expected)</span></div><div><span class="k">Writes</span><span class="v"><code>DELETE /v2/registry/{registry}/repositories/{repo}/tags/{tag}</code></span></div></div>
       </div>
     </div>
   </section>
   <hr class="rule" />
   <section>
     <h2>Garbage collection — only after deletions</h2>
-    <p class="intro">Garbage collection makes the registry <b>read-only</b> while it runs. So it starts only when this run deleted at least one tag (<code>index.go:189</code>), and only after pushes have settled.</p>
+    <p class="intro">Garbage collection makes the registry <b>read-only</b> while it runs. If the config file has a schedule that collects, other runs leave it to that schedule. Otherwise it starts only when this run deleted at least one tag, or a scheduled run finds untagged manifests and no collection in the last 20 hours (<code>needsLeftoverGC</code> <code>manager.go:224</code>) (<code>collectGarbage</code> <code>index.go:219</code>), and only after pushes have settled.</p>
     <div class="spine" style="--dot-line:var(--h-teal)">
       <div class="stage" style="--dot:var(--h-teal)"><span class="no">1</span><h4>Enabled?</h4>
         <p><code>garbage_collection: false</code> (or <code>--gc=false</code>, <code>-cleanup=false</code>, <code>CLEANUP_ENABLED=false</code>) → say so and stop. Deleted tags then free space at the next collection.</p>
-        <div class="facts"><div><span class="k">Code</span><span class="v"><code>runGarbageCollection</code> <code>index.go:195</code></span></div></div>
+        <div class="facts"><div><span class="k">Code</span><span class="v"><code>runGarbageCollection</code> <code>index.go:242</code></span></div></div>
       </div>
       <div class="stage" style="--dot:var(--h-teal)"><span class="no">2</span><h4>Already running?</h4>
-        <p>An active garbage collection → stop.</p>
-        <div class="facts"><div><span class="k">Code</span><span class="v"><code>index.go:200</code> · <code>GetActiveGarbageCollection</code> <code>manager.go:41</code></span></div></div>
+        <p>An active garbage collection, or an API error that leaves it unknown → stop. <code>RunCleanup</code> also checks before the first delete: if one is running then, the run only deletes.</p>
+        <div class="facts"><div><span class="k">Code</span><span class="v"><code>index.go:247</code> · <code>GetActiveGarbageCollection</code> <code>manager.go:45</code></span></div></div>
       </div>
       <div class="stage" style="--dot:var(--h-teal)"><span class="no">3</span><h4>Wait for a push quiet period <span class="who">can take a while</span></h4>
-        <p>Poll every half <code>wait_period</code> (minimum 30 s) until no repository&#x27;s latest manifest is newer than <code>wait_period</code>. <code>0</code> skips. Returns false if the context is cancelled (daemon stopping).</p>
-        <div class="facts"><div><span class="k">Code</span><span class="v"><code>index.go:204</code> · <code>WaitForQuietPeriod</code> <code>manager.go:156</code> · <code>HasRecentPushActivity</code> <code>:124</code></span></div></div>
+        <p>Wait <code>wait_period</code>, checking for pushes every half period (at most 30 s apart). A push since the wait began ends it: no garbage collection, and the run succeeds, because the run that push leads to will start it. <code>0</code> skips. Also ends if the context is cancelled (daemon stopping).</p>
+        <div class="facts"><div><span class="k">Code</span><span class="v"><code>index.go:251</code> · <code>WaitForQuietPeriod</code> <code>manager.go:169</code> · <code>latestPush</code> <code>:131</code></span></div></div>
       </div>
       <div class="stage" style="--dot:var(--h-teal)"><span class="no">4</span><h4>Re-check</h4>
-        <p>Another run may have started garbage collection during the wait.</p>
-        <div class="facts"><div><span class="k">Code</span><span class="v"><code>index.go:208</code></span></div></div>
+        <p>Another run may have started garbage collection during the wait. Only a clear &quot;none&quot; (404) goes on.</p>
+        <div class="facts"><div><span class="k">Code</span><span class="v"><code>index.go:255</code></span></div></div>
       </div>
       <div class="stage" style="--dot:var(--h-teal)"><span class="no">5</span><h4>Start</h4>
         <p>Type <code>untagged manifests and unreferenced blobs</code>. A failure to start is printed; the run itself still succeeds.</p>
-        <div class="facts"><div><span class="k">Code</span><span class="v"><code>index.go:212</code> · <code>StartGarbageCollection</code> <code>manager.go:190</code></span></div></div>
+        <div class="facts"><div><span class="k">Code</span><span class="v"><code>index.go:259</code> · <code>StartGarbageCollection</code> <code>manager.go:259</code></span></div></div>
       </div>
     </div>
   </section>
@@ -228,7 +228,7 @@
   <hr class="rule" />
   <section>
     <h2>Report fields</h2>
-    <div class="tablewrap"><table><thead><tr><th>Report field</th><th>Meaning</th></tr></thead><tbody><tr><td><code>Tags</code></td><td>tags seen across all repositories</td></tr><tr><td><code>ToDelete</code></td><td>tags the plan marked for deletion</td></tr><tr><td><code>Deleted</code> / <code>Failed</code></td><td>deletions that succeeded / failed</td></tr><tr><td><code>UsagePercent</code></td><td>registry usage, rounded up</td></tr><tr><td><code>GCStarted</code></td><td>this run started a garbage collection</td></tr></tbody></table></div>
+    <div class="tablewrap"><table><thead><tr><th>Report field</th><th>Meaning</th></tr></thead><tbody><tr><td><code>Tags</code></td><td>tags seen across all repositories, including ones <code>--repo</code> leaves out</td></tr><tr><td><code>ToDelete</code></td><td>tags the plan marked for deletion</td></tr><tr><td><code>Deleted</code> / <code>Failed</code></td><td>deletions that succeeded / failed</td></tr><tr><td><code>UsagePercent</code></td><td>registry usage, rounded up</td></tr><tr><td><code>GCStarted</code></td><td>this run started a garbage collection</td></tr></tbody></table></div>
   </section>
   <hr class="rule" />
   <section>

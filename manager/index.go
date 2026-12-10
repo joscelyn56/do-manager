@@ -8,6 +8,7 @@ import (
 	"log"
 	"math"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 	"text/tabwriter"
@@ -109,7 +110,9 @@ var ErrNoSources = errors.New("no clusters, apps or pinned images are configured
 	"add one with `cluster add`, `app add` or `pin add`, or set cleanup.allow_without_sources: true")
 
 // RunCleanup deletes the tags of cfg.Registry that are not in use and not among
-// the newest, then starts garbage collection if anything was deleted.
+// the newest, then starts garbage collection if anything was deleted. With
+// settings.Repositories, only tags of those repositories are deleted; sources and
+// storage usage are still read for the whole registry.
 func RunCleanup(ctx context.Context, cfg *Config, token string, settings RunSettings, out io.Writer) (Report, error) {
 	var report Report
 	if !cfg.HasSources() && !settings.AllowWithoutSources {
@@ -125,6 +128,10 @@ func RunCleanup(ctx context.Context, cfg *Config, token string, settings RunSett
 	repositories, err := rm.ListRepositories(ctx)
 	if err != nil {
 		return report, err
+	}
+	// A misspelt name must stop the run, not turn into a cleanup of everything or nothing.
+	if err := checkRepositories(repositories, settings.Repositories); err != nil {
+		return report, fmt.Errorf("%w; nothing was deleted", err)
 	}
 	var tags []RepositoryTag
 	var used float64
@@ -151,7 +158,10 @@ func RunCleanup(ctx context.Context, cfg *Config, token string, settings RunSett
 	fmt.Fprintf(out, "Registry %s: %d repositories, %d tags, %.0f%% of included storage used\n",
 		cfg.Registry, len(repositories), len(tags), report.UsagePercent)
 
-	plan := PlanCleanup(tags, inUse, settings.KeepLatest)
+	if len(settings.Repositories) > 0 {
+		fmt.Fprintf(out, "Cleaning only: %s\n", strings.Join(settings.Repositories, ", "))
+	}
+	plan := PlanCleanup(filterTags(tags, settings.Repositories), inUse, settings.KeepLatest)
 	printPlan(out, plan)
 	for _, d := range plan {
 		if d.Delete {
@@ -161,11 +171,21 @@ func RunCleanup(ctx context.Context, cfg *Config, token string, settings RunSett
 
 	if report.UsagePercent <= float64(settings.PercentageThreshold) {
 		fmt.Fprintf(out, "Usage is at or below the %d%% threshold; nothing deleted.\n", settings.PercentageThreshold)
+		if !settings.DryRun {
+			report.GCStarted = collectGarbage(ctx, rm, settings, 0, out)
+		}
 		return report, nil
 	}
 	if settings.DryRun {
 		fmt.Fprintf(out, "Dry run: %d tags would be deleted.\n", report.ToDelete)
 		return report, nil
+	}
+
+	// If garbage collection is already running, only delete: it may finish while
+	// the tags are being deleted, and starting another would be a surprise.
+	gcActive := settings.GarbageCollection && !settings.DeferGarbageCollection && report.ToDelete > 0 && rm.GetActiveGarbageCollection(ctx) == "Active"
+	if gcActive {
+		fmt.Fprintln(out, "Garbage collection is already active; only deleting tags.")
 	}
 
 	var errs []error
@@ -186,10 +206,37 @@ func RunCleanup(ctx context.Context, cfg *Config, token string, settings RunSett
 	}
 	fmt.Fprintln(out)
 
-	if report.Deleted > 0 {
-		report.GCStarted = runGarbageCollection(ctx, rm, settings.GarbageCollection, out)
+	if !gcActive {
+		report.GCStarted = collectGarbage(ctx, rm, settings, report.Deleted, out)
 	}
 	return report, errors.Join(errs...)
+}
+
+// collectGarbage decides whether a run that deleted this many tags starts garbage
+// collection. Runs outside a schedule leave it to the schedule when there is one. In
+// return, scheduled runs also collect what those runs, or runs stopped by a push, left
+// behind; otherwise a schedule that finds nothing to delete would never free that space.
+func collectGarbage(ctx context.Context, rm RegistryManager, settings RunSettings, deleted int, out io.Writer) bool {
+	if deleted > 0 {
+		if settings.GarbageCollection && settings.DeferGarbageCollection {
+			fmt.Fprintln(out, "Garbage collection is left to the configured schedule.")
+			return false
+		}
+		return runGarbageCollection(ctx, rm, settings.GarbageCollection, out)
+	}
+	if !settings.Scheduled || !settings.GarbageCollection {
+		return false
+	}
+	needed, err := rm.needsLeftoverGC(ctx)
+	if err != nil {
+		fmt.Fprintf(out, "Could not check for garbage left by earlier runs: %v\n", err)
+		return false
+	}
+	if !needed {
+		return false
+	}
+	fmt.Fprintln(out, "Earlier runs left untagged manifests to collect.")
+	return runGarbageCollection(ctx, rm, true, out)
 }
 
 func runGarbageCollection(ctx context.Context, rm RegistryManager, enabled bool, out io.Writer) bool {
@@ -197,16 +244,16 @@ func runGarbageCollection(ctx context.Context, rm RegistryManager, enabled bool,
 		fmt.Fprintln(out, "Garbage collection is disabled; deleted tags free their space at the next garbage collection.")
 		return false
 	}
-	if rm.GetActiveGarbageCollection(ctx) == "Active" {
-		fmt.Fprintln(out, "Garbage collection is already active")
+	if status := rm.GetActiveGarbageCollection(ctx); status != "Inactive" {
+		fmt.Fprintf(out, "Not starting garbage collection: its current status is %s\n", status)
 		return false
 	}
 	if !rm.WaitForQuietPeriod(ctx, out) {
 		return false
 	}
 	// Re-check after waiting: another run may have started it.
-	if rm.GetActiveGarbageCollection(ctx) == "Active" {
-		fmt.Fprintln(out, "Garbage collection was started by another process")
+	if status := rm.GetActiveGarbageCollection(ctx); status != "Inactive" {
+		fmt.Fprintf(out, "Not starting garbage collection: after the wait its status is %s\n", status)
 		return false
 	}
 	status, err := rm.StartGarbageCollection(ctx)
@@ -235,18 +282,27 @@ func printPlan(out io.Writer, plan []Decision) {
 }
 
 // RunContainerManager keeps the original entry point working: it cleans
-// registryName with the given settings. When a config file exists its clusters,
+// registryName with the given settings, or only the named repositories of it. When a config file exists its clusters,
 // apps and pinned images are checked; without one, the old count-only behaviour
 // runs, with a warning.
-func RunContainerManager(ctx context.Context, apiToken string, registryName string, count int, percentageThreshold int, waitPeriod time.Duration, cleanupEnabled bool) {
+func RunContainerManager(ctx context.Context, apiToken string, registryName string, count int, percentageThreshold int, waitPeriod time.Duration, cleanupEnabled bool, repositories []string) {
 	cfg := NewConfig(registryName)
 	path := ResolveConfigPath("")
+	deferGC := false
 	if loaded, err := LoadConfig(path); err == nil {
 		cfg.Sources = loaded.Sources
 		cfg.Cleanup.KeepRollbackHistory = loaded.Cleanup.KeepRollbackHistory
 		cfg.Cleanup.AppDeploymentHistory = loaded.Cleanup.AppDeploymentHistory
+		cfg.Cleanup.Repositories = loaded.Cleanup.Repositories
+		// garbage_collection: false in the file wins, because the flag's default is true.
+		cleanupEnabled = cleanupEnabled && *loaded.Cleanup.GarbageCollection
+		// The file's schedules only collect garbage in the file's registry.
+		deferGC = loaded.Registry == registryName && loaded.Settings(nil).DeferGarbageCollection
 	} else if !errors.Is(err, os.ErrNotExist) {
 		log.Fatal(err)
+	}
+	if len(repositories) > 0 {
+		cfg.Cleanup.Repositories = repositories
 	}
 	cfg.Cleanup.KeepLatest = count
 	cfg.Cleanup.PercentageThreshold = percentageThreshold
@@ -254,6 +310,7 @@ func RunContainerManager(ctx context.Context, apiToken string, registryName stri
 	cfg.Cleanup.GarbageCollection = &cleanupEnabled
 
 	settings := cfg.Settings(nil)
+	settings.DeferGarbageCollection = deferGC
 	if !cfg.HasSources() {
 		fmt.Printf("WARNING: %s has no clusters, apps or pinned images, so images in use are not protected. "+
 			"Only the %d newest tags of each repository are kept.\n", path, count)
@@ -262,4 +319,32 @@ func RunContainerManager(ctx context.Context, apiToken string, registryName stri
 	if _, err := RunCleanup(ctx, cfg, apiToken, settings, os.Stdout); err != nil {
 		log.Fatal(err)
 	}
+}
+
+// checkRepositories returns an error naming every wanted repository the registry doesn't have.
+func checkRepositories(existing []Repository, wanted []string) error {
+	var missing []string
+	for _, name := range wanted {
+		if !slices.ContainsFunc(existing, func(r Repository) bool { return r.Name == name }) {
+			missing = append(missing, fmt.Sprintf("%q", name))
+		}
+	}
+	if len(missing) > 0 {
+		return fmt.Errorf("no repository named %s in the registry", strings.Join(missing, ", "))
+	}
+	return nil
+}
+
+// filterTags returns the tags that belong to repositories, or all of them when repositories is empty.
+func filterTags(tags []RepositoryTag, repositories []string) []RepositoryTag {
+	if len(repositories) == 0 {
+		return tags
+	}
+	var out []RepositoryTag
+	for _, t := range tags {
+		if slices.Contains(repositories, t.Repository) {
+			out = append(out, t)
+		}
+	}
+	return out
 }

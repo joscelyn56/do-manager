@@ -32,7 +32,8 @@ can do more than read. The tool itself only sends `GET` requests to clusters, an
     DIGITALOCEAN_TOKEN: ${{ secrets.DIGITALOCEAN_TOKEN }}
 ```
 
-Commit the config: it holds no secrets. Run cleanup **after** the deploy has rolled out, so the new image is in
+Commit the config: it holds no secrets. If it contains schedules, CI runs only delete tags and leave garbage
+collection to the daemon, so make sure the daemon is running. Run cleanup **after** the deploy has rolled out, so the new image is in
 use (`keep_latest` covers it anyway).
 
 ## As a systemd service (example)

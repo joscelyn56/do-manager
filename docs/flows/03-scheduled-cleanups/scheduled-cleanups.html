@@ -159,15 +159,15 @@
     <div class="spine" style="--dot-line:var(--h-amber)">
       <div class="stage" style="--dot:var(--h-amber)"><span class="no">1</span><h4><code>schedule add NAME --cron EXPR [overrides]</code></h4>
         <p>The expression is checked with robfig/cron&#x27;s standard parser (5 fields, descriptors, <code>@every</code>, <code>CRON_TZ=</code>). Only override flags actually given are stored, so an unset flag keeps inheriting from <code>cleanup</code>. A schedule with the same name is replaced.</p>
-        <div class="facts"><div><span class="k">Code</span><span class="v"><code>cmdSchedule</code> <code>cli.go:481</code> · <code>ValidateCron</code> <code>config.go:251</code> (call <code>cli.go:522</code>) · <code>fs.Visit</code> <code>cli.go:526</code></span></div></div>
+        <div class="facts"><div><span class="k">Code</span><span class="v"><code>cmdSchedule</code> <code>cli.go:542</code> · <code>ValidateCron</code> <code>config.go:271</code> (call <code>cli.go:585</code>) · <code>fs.Visit</code> <code>cli.go:593</code></span></div></div>
       </div>
       <div class="stage" style="--dot:var(--h-amber)"><span class="no">2</span><h4>Validated, atomic save</h4>
         <p><code>Save</code> validates the whole config (duplicate names, every cron expression) and writes a temp file then renames it, so the daemon never reads a half-written file.</p>
-        <div class="facts"><div><span class="k">Code</span><span class="v"><code>Save</code> <code>config.go:170</code> · <code>Validate</code> <code>:195</code> (schedules <code>:232-236</code>)</span></div><div><span class="k">Writes</span><span class="v"><code>do-manager.yaml</code></span></div></div>
+        <div class="facts"><div><span class="k">Code</span><span class="v"><code>Save</code> <code>config.go:180</code> · <code>Validate</code> <code>:205</code> (schedules <code>:247-251</code>)</span></div><div><span class="k">Writes</span><span class="v"><code>do-manager.yaml</code></span></div></div>
       </div>
       <div class="stage" style="--dot:var(--h-amber)"><span class="no">3</span><h4><code>schedule list</code></h4>
         <p>Shows each schedule&#x27;s next run and its resolved settings.</p>
-        <div class="facts"><div><span class="k">Code</span><span class="v"><code>cli.go:510</code></span></div></div>
+        <div class="facts"><div><span class="k">Code</span><span class="v"><code>cli.go:573</code></span></div></div>
       </div>
     </div>
   </section>
@@ -206,11 +206,11 @@
         <div class="facts"><div><span class="k">Code</span><span class="v"><code>RunSchedule</code> <code>scheduler.go:107</code> · <code>FindSchedule</code> <code>:112</code> · token <code>:116</code></span></div></div>
       </div>
       <div class="stage" style="--dot:var(--h-amber)"><span class="no">4</span><h4>Resolve settings</h4>
-        <p><code>cleanup</code> values, then the schedule&#x27;s non-nil <code>keep_latest</code>, <code>percentage_threshold</code>, <code>garbage_collection</code>, and its <code>dry_run</code>.</p>
-        <div class="facts"><div><span class="k">Code</span><span class="v"><code>Settings</code> <code>config.go:277</code> (overrides <code>:287-297</code>)</span></div></div>
+        <p><code>cleanup</code> values, then the schedule&#x27;s non-nil <code>keep_latest</code>, <code>percentage_threshold</code>, <code>garbage_collection</code>, and its <code>dry_run</code> and <code>repositories</code>.</p>
+        <div class="facts"><div><span class="k">Code</span><span class="v"><code>Settings</code> <code>config.go:297</code> (overrides <code>:308-325</code>)</span></div></div>
       </div>
       <div class="stage" style="--dot:var(--h-amber)"><span class="no">5</span><h4>Run the spine</h4>
-        <p><code>RunCleanup</code> with the daemon&#x27;s context (flow 01). The result is logged as <code>[name] finished</code> or <code>[name] failed: …</code>; the daemon keeps running either way.</p>
+        <p><code>RunCleanup</code> with the daemon&#x27;s context (flow 01). With a schedule in the file, other runs leave garbage collection to it, so a scheduled run that deletes nothing still collects leftovers (flow 01). The result is logged as <code>[name] finished</code> or <code>[name] failed: …</code>; the daemon keeps running either way.</p>
         <div class="facts"><div><span class="k">Code</span><span class="v"><code>scheduler.go:121</code> · log <code>:103</code> (finished) / <code>:100</code> (failed)</span></div></div>
       </div>
     </div>
@@ -219,7 +219,7 @@
   <section>
     <h2>Override reference</h2>
     <p class="intro"><code>clean_registry run --schedule NAME</code> applies a schedule&#x27;s settings without the daemon — the system crontab route. Flags given on top override the schedule.</p>
-    <div class="tablewrap"><table><thead><tr><th>Setting</th><th>From `cleanup`</th><th>Schedule override</th><th>`run` flag</th></tr></thead><tbody><tr><td>Newest tags kept</td><td><code>keep_latest</code></td><td><code>keep_latest</code></td><td><code>--keep</code></td></tr><tr><td>Threshold %</td><td><code>percentage_threshold</code></td><td><code>percentage_threshold</code></td><td><code>--threshold</code></td></tr><tr><td>Garbage collection</td><td><code>garbage_collection</code></td><td><code>garbage_collection</code></td><td><code>--gc</code></td></tr><tr><td>Report only</td><td>—</td><td><code>dry_run</code></td><td><code>--dry-run</code></td></tr><tr><td>Quiet period, rollback history, app history</td><td>yes</td><td>—</td><td>—</td></tr></tbody></table></div>
+    <div class="tablewrap"><table><thead><tr><th>Setting</th><th>From `cleanup`</th><th>Schedule override</th><th>`run` flag</th></tr></thead><tbody><tr><td>Newest tags kept</td><td><code>keep_latest</code></td><td><code>keep_latest</code></td><td><code>--keep</code></td></tr><tr><td>Threshold %</td><td><code>percentage_threshold</code></td><td><code>percentage_threshold</code></td><td><code>--threshold</code></td></tr><tr><td>Garbage collection</td><td><code>garbage_collection</code></td><td><code>garbage_collection</code></td><td><code>--gc</code></td></tr><tr><td>Repositories cleaned</td><td><code>repositories</code> (unset: all)</td><td><code>repositories</code></td><td><code>--repo</code></td></tr><tr><td>Report only</td><td>—</td><td><code>dry_run</code></td><td><code>--dry-run</code></td></tr><tr><td>Quiet period, rollback history, app history</td><td>yes</td><td>—</td><td>—</td></tr></tbody></table></div>
   </section>
   <hr class="rule" />
   <section>

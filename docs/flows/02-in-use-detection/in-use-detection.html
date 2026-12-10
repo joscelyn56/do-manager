@@ -151,7 +151,7 @@
     <div class="eyebrow"><span class="num">02</span> DO Manager · System Flows</div>
     <h1>In-Use Detection</h1>
     <p class="lede">Before a run deletes anything it asks every configured <b>source</b> — pinned images, DigitalOcean Kubernetes clusters, App Platform apps — what they use, and records the answers in one <code>InUseSet</code>. The set keys each repository by <b>tag</b>, by <b>manifest digest</b>, and by <b>whole-repository pin</b>, so a tag survives if anything refers to it by name *or* runs the manifest behind it.</p>
-    <div class="meta"><span class="chip"><b>Source</b> &nbsp;<code>manager/images.go</code> · <code>manager/kubernetes.go</code> · <code>manager/apps.go</code> · <code>manager/index.go</code></span><span class="chip"><b>Branch</b> &nbsp;develop</span><span class="chip"><b>Entry</b> &nbsp;<code>CollectInUse</code> (<code>index.go:64</code>)</span></div>
+    <div class="meta"><span class="chip"><b>Source</b> &nbsp;<code>manager/images.go</code> · <code>manager/kubernetes.go</code> · <code>manager/apps.go</code> · <code>manager/index.go</code></span><span class="chip"><b>Branch</b> &nbsp;develop</span><span class="chip"><b>Entry</b> &nbsp;<code>CollectInUse</code> (<code>index.go:65</code>)</span></div>
   </header>
   <hr class="rule" />
   <section>
@@ -165,15 +165,15 @@
     <div class="spine" style="--dot-line:var(--h-indigo)">
       <div class="stage" style="--dot:var(--h-indigo)"><span class="no">1</span><h4>Pinned images <span class="who">no I/O</span></h4>
         <p>Each pin becomes a digest, a tag, or a whole-repository entry. <code>where</code> is <code>pinned</code> or <code>pinned (&lt;note&gt;)</code>.</p>
-        <div class="facts"><div><span class="k">Code</span><span class="v"><code>index.go:66-78</code></span></div></div>
+        <div class="facts"><div><span class="k">Code</span><span class="v"><code>index.go:67-79</code></span></div></div>
       </div>
       <div class="stage" style="--dot:var(--h-indigo)"><span class="no">2</span><h4>Each cluster</h4>
         <p><code>CollectClusterImages</code>. An error returns <code>checking cluster &lt;name&gt;: …</code> and the caller deletes nothing. Prints how many references the cluster added.</p>
-        <div class="facts"><div><span class="k">Code</span><span class="v"><code>index.go:80-86</code> · <code>kubernetes.go:261</code></span></div></div>
+        <div class="facts"><div><span class="k">Code</span><span class="v"><code>index.go:81-87</code> · <code>kubernetes.go:261</code></span></div></div>
       </div>
       <div class="stage" style="--dot:var(--h-indigo)"><span class="no">3</span><h4>Each app</h4>
         <p><code>CollectAppImages</code>, with the same error handling.</p>
-        <div class="facts"><div><span class="k">Code</span><span class="v"><code>index.go:87-93</code> · <code>apps.go:98</code></span></div></div>
+        <div class="facts"><div><span class="k">Code</span><span class="v"><code>index.go:88-94</code> · <code>apps.go:98</code></span></div></div>
       </div>
     </div>
   </section>

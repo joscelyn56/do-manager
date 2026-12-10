@@ -50,7 +50,7 @@
      "meta": {
       "Source": "`manager/index.go` \u00b7 `manager/manager.go` \u00b7 `cli/cli.go` \u00b7 `main.go`",
       "Branch": "develop",
-      "Entry": "`RunCleanup` (`index.go:113`)"
+      "Entry": "`RunCleanup` (`index.go:116`)"
      },
      "summary": "Four entry points, one spine: source gate \u2192 collect in-use \u2192 list \u2192 plan \u2192 threshold/dry-run \u2192 delete \u2192 garbage collection only after deletions. Anything that can fail runs before the first delete.",
      "sections": [
@@ -65,8 +65,8 @@
        "rows": [
         [
          "`clean_registry run`",
-         "`do-manager.yaml` + run flags (only those given, `fs.Visit` `cli.go:193`)",
-         "`cmdRun` `cli.go:170` \u2192 `RunCleanup`"
+         "`do-manager.yaml` + run flags (only those given, `fs.Visit` `cli.go:248`)",
+         "`cmdRun` `cli.go:214` \u2192 `RunCleanup`"
         ],
         [
          "`daemon` schedule",
@@ -75,16 +75,16 @@
         ],
         [
          "`clean_registry -token \u2026`",
-         "legacy flags (first arg starts with `-`, `cli.go:70`)",
-         "`legacy` `cli.go:573` \u2192 `RunContainerManager` `index.go:241`"
+         "legacy flags, including `-repo` (first arg starts with `-`, `cli.go:74`)",
+         "`legacy` `cli.go:640` \u2192 `RunContainerManager` `index.go:288`"
         ],
         [
          "`go run main.go`",
-         "env vars (`REGISTRY`, `MAX_IMAGE_COUNT`, \u2026)",
-         "`main.go:74` \u2192 `RunContainerManager`"
+         "env vars (`REGISTRY`, `MAX_IMAGE_COUNT`, `REPOSITORIES`, \u2026)",
+         "`main.go:83` \u2192 `RunContainerManager`"
         ]
        ],
-       "intro": "Every entry point ends in `RunCleanup`. They differ only in where the settings come from. `RunContainerManager` builds a config from its arguments and, if `do-manager.yaml` exists, takes its sources (`index.go:244`). Without one it sets `AllowWithoutSources` after a warning (`:260`) \u2014 the old keep-the-newest-N behaviour."
+       "intro": "Every entry point ends in `RunCleanup`. They differ only in where the settings come from. `RunContainerManager` builds a config from its arguments and, if `do-manager.yaml` exists, takes its sources and `cleanup.repositories` (`index.go:292`). Without one it sets `AllowWithoutSources` after a warning (`:317`) \u2014 the old keep-the-newest-N behaviour."
       },
       {
        "type": "spine",
@@ -95,7 +95,7 @@
          "who": "before any API call",
          "body": "No cluster, app or pin configured, and `allow_without_sources` not set \u2192 return `ErrNoSources`. With nothing to check against, every tag beyond the newest N would look unused.",
          "facts": {
-          "Code": "`index.go:115` \u00b7 `HasSources` `config.go:262`",
+          "Code": "`index.go:118` \u00b7 `HasSources` `config.go:282`",
           "Writes": "nothing"
          }
         },
@@ -104,23 +104,23 @@
          "who": "fail closed",
          "body": "`CollectInUse` fills one `InUseSet` from pins, then each cluster, then each app (flow 02). The first source error returns `\"\u2026; nothing was deleted\"`. A partial set is never used.",
          "facts": {
-          "Code": "`index.go:120-122` \u00b7 `CollectInUse` `:64`",
+          "Code": "`index.go:123-125` \u00b7 `CollectInUse` `:65`",
           "Reads": "DO Kubernetes + Apps APIs, each cluster's API server"
          }
         },
         {
          "title": "List the registry",
-         "body": "Every repository (`ListRepositoriesV2`, page-token pagination), every tag (100 per page). Usage = \u03a3 `compressed_size_bytes` \u00f7 the tier's `included_storage_bytes`, rounded up; no included storage counts as 100%.",
+         "body": "Every repository (`ListRepositoriesV2`, page-token pagination), every tag (100 per page). Usage = \u03a3 `compressed_size_bytes` \u00f7 the tier's `included_storage_bytes`, rounded up; no included storage counts as 100%. A `--repo` name the registry doesn't have ends the run here.",
          "facts": {
-          "Code": "`index.go:125-150` \u00b7 `ListRepositories` `manager.go:64` \u00b7 `ListTags` `:92` \u00b7 `GetAllocatedSubscriptionMemory` `:52`"
+          "Code": "`index.go:128-157` \u00b7 `ListRepositories` `manager.go:71` \u00b7 `checkRepositories` `index.go:133` \u00b7 `ListTags` `manager.go:99` \u00b7 `GetAllocatedSubscriptionMemory` `:59`"
          }
         },
         {
          "title": "Plan",
          "who": "pure",
-         "body": "`PlanCleanup` sorts each repository's tags newest first by push time itself, then keeps in-use tags, keeps the `keep_latest` newest, and marks the rest for deletion. The plan is printed as a table with a reason per tag.",
+         "body": "With `--repo`, a schedule's `repositories` or `cleanup.repositories`, only those repositories' tags are planned. `PlanCleanup` sorts each repository's tags newest first by push time itself, then keeps in-use tags, keeps the `keep_latest` newest, and marks the rest for deletion. The plan is printed as a table with a reason per tag.",
          "facts": {
-          "Code": "`index.go:154` \u00b7 `PlanCleanup` `:27` (sort `:41`, in-use `:50`, newest `:52`) \u00b7 `printPlan` `:221`"
+          "Code": "`index.go:164` \u00b7 `filterTags` `:339` \u00b7 `PlanCleanup` `:28` (sort `:42`, in-use `:51`, newest `:53`) \u00b7 `printPlan` `:268`"
          }
         },
         {
@@ -128,7 +128,7 @@
          "who": "may stop here",
          "body": "Usage at or below `percentage_threshold` \u2192 stop; nothing deleted. `0` always proceeds.",
          "facts": {
-          "Code": "`index.go:162`"
+          "Code": "`index.go:172`"
          }
         },
         {
@@ -136,14 +136,14 @@
          "who": "may stop here",
          "body": "Report how many tags would be deleted and stop.",
          "facts": {
-          "Code": "`index.go:166`"
+          "Code": "`index.go:179`"
          }
         },
         {
          "title": "Delete",
          "body": "Tag by tag. A failed deletion is counted and joined into the returned error; the others continue. Deleting a tag removes only the name \u2014 the manifest goes at the next garbage collection, and only if no other tag points at it.",
          "facts": {
-          "Code": "`index.go:176` \u00b7 `DeleteTag` `manager.go:30` (204/200 expected)",
+          "Code": "`index.go:196` \u00b7 `DeleteTag` `manager.go:31` (204/200 expected)",
           "Writes": "`DELETE /v2/registry/{registry}/repositories/{repo}/tags/{tag}`"
          }
         }
@@ -157,40 +157,40 @@
          "title": "Enabled?",
          "body": "`garbage_collection: false` (or `--gc=false`, `-cleanup=false`, `CLEANUP_ENABLED=false`) \u2192 say so and stop. Deleted tags then free space at the next collection.",
          "facts": {
-          "Code": "`runGarbageCollection` `index.go:195`"
+          "Code": "`runGarbageCollection` `index.go:242`"
          }
         },
         {
          "title": "Already running?",
-         "body": "An active garbage collection \u2192 stop.",
+         "body": "An active garbage collection, or an API error that leaves it unknown \u2192 stop. `RunCleanup` also checks before the first delete: if one is running then, the run only deletes.",
          "facts": {
-          "Code": "`index.go:200` \u00b7 `GetActiveGarbageCollection` `manager.go:41`"
+          "Code": "`index.go:247` \u00b7 `GetActiveGarbageCollection` `manager.go:45`"
          }
         },
         {
          "title": "Wait for a push quiet period",
          "who": "can take a while",
-         "body": "Poll every half `wait_period` (minimum 30 s) until no repository's latest manifest is newer than `wait_period`. `0` skips. Returns false if the context is cancelled (daemon stopping).",
+         "body": "Wait `wait_period`, checking for pushes every half period (at most 30 s apart). A push since the wait began ends it: no garbage collection, and the run succeeds, because the run that push leads to will start it. `0` skips. Also ends if the context is cancelled (daemon stopping).",
          "facts": {
-          "Code": "`index.go:204` \u00b7 `WaitForQuietPeriod` `manager.go:156` \u00b7 `HasRecentPushActivity` `:124`"
+          "Code": "`index.go:251` \u00b7 `WaitForQuietPeriod` `manager.go:169` \u00b7 `latestPush` `:131`"
          }
         },
         {
          "title": "Re-check",
-         "body": "Another run may have started garbage collection during the wait.",
+         "body": "Another run may have started garbage collection during the wait. Only a clear \"none\" (404) goes on.",
          "facts": {
-          "Code": "`index.go:208`"
+          "Code": "`index.go:255`"
          }
         },
         {
          "title": "Start",
          "body": "Type `untagged manifests and unreferenced blobs`. A failure to start is printed; the run itself still succeeds.",
          "facts": {
-          "Code": "`index.go:212` \u00b7 `StartGarbageCollection` `manager.go:190`"
+          "Code": "`index.go:259` \u00b7 `StartGarbageCollection` `manager.go:259`"
          }
         }
        ],
-       "intro": "Garbage collection makes the registry **read-only** while it runs. So it starts only when this run deleted at least one tag (`index.go:189`), and only after pushes have settled."
+       "intro": "Garbage collection makes the registry **read-only** while it runs. If the config file has a schedule that collects, other runs leave it to that schedule. Otherwise it starts only when this run deleted at least one tag, or a scheduled run finds untagged manifests and no collection in the last 20 hours (`needsLeftoverGC` `manager.go:224`) (`collectGarbage` `index.go:219`), and only after pushes have settled."
       },
       {
        "type": "table",
@@ -228,7 +228,7 @@
        "rows": [
         [
          "`Tags`",
-         "tags seen across all repositories"
+         "tags seen across all repositories, including ones `--repo` leaves out"
         ],
         [
          "`ToDelete`",
@@ -327,7 +327,7 @@
        {
         "id": "gate",
         "col": 1,
-        "label": "Sources configured?\n(index.go:115)",
+        "label": "Sources configured?\n(index.go:118)",
         "kind": "decision"
        },
        {
@@ -363,7 +363,7 @@
        {
         "id": "plan",
         "col": 2,
-        "label": "PlanCleanup: in use?\nkeep \u00b7 newest N? keep \u00b7\nelse delete",
+        "label": "PlanCleanup (--repo\nonly, if given): in use?\nkeep \u00b7 newest N? keep \u00b7\nelse delete",
         "kind": "process"
        },
        {
@@ -387,19 +387,19 @@
        {
         "id": "gcq",
         "col": 4,
-        "label": "deleted > 0 and GC\nenabled?",
+        "label": "tags deleted (or\nleftovers), GC on and\nnot left to a schedule?",
         "kind": "decision"
        },
        {
         "id": "active",
         "col": 4,
-        "label": "GC already active? \u2192\nstop",
+        "label": "GC active (before or\nafter deletes)? \u2192 stop",
         "kind": "decision"
        },
        {
         "id": "quiet",
         "col": 4,
-        "label": "WaitForQuietPeriod (no\npushes for wait_period)",
+        "label": "WaitForQuietPeriod\n(new push \u2192 done,\nno GC)",
         "kind": "process"
        },
        {
@@ -484,7 +484,7 @@
       "notes": [
        "manager/index.go \u2014 everything that could make an image look unused is read before the first delete",
        "Steps 1\u20133 can only end the run with nothing deleted; deletion is step 7.",
-       "GC runs only after a run that deleted something: it makes the registry read-only."
+       "GC makes the registry read-only, so it runs only when there is something to collect and pushes are quiet."
       ]
      }
     }
@@ -972,8 +972,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "Sources configured?\n(index.go:115)",
-   "originalText": "Sources configured?\n(index.go:115)",
+   "text": "Sources configured?\n(index.go:118)",
+   "originalText": "Sources configured?\n(index.go:118)",
    "fontSize": 14,
    "fontFamily": 1,
    "textAlign": "center",
@@ -1374,7 +1374,7 @@
    "x": 680,
    "y": 416,
    "width": 230,
-   "height": 80,
+   "height": 98,
    "angle": 0,
    "strokeColor": "#3a5f8a",
    "backgroundColor": "#eaf0f6",
@@ -1414,9 +1414,9 @@
    "id": "t000000026",
    "type": "text",
    "x": 688,
-   "y": 429.75,
+   "y": 430.0,
    "width": 214,
-   "height": 52.5,
+   "height": 70.0,
    "angle": 0,
    "strokeColor": "#17202e",
    "backgroundColor": "transparent",
@@ -1436,8 +1436,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "PlanCleanup: in use?\nkeep \u00b7 newest N? keep \u00b7\nelse delete",
-   "originalText": "PlanCleanup: in use?\nkeep \u00b7 newest N? keep \u00b7\nelse delete",
+   "text": "PlanCleanup (--repo\nonly, if given): in use?\nkeep \u00b7 newest N? keep \u00b7\nelse delete",
+   "originalText": "PlanCleanup (--repo\nonly, if given): in use?\nkeep \u00b7 newest N? keep \u00b7\nelse delete",
    "fontSize": 14,
    "fontFamily": 1,
    "textAlign": "center",
@@ -1686,7 +1686,7 @@
    "x": 1320,
    "y": 512,
    "width": 230,
-   "height": 62,
+   "height": 80,
    "angle": 0,
    "strokeColor": "#9a6413",
    "backgroundColor": "#f6efe0",
@@ -1726,9 +1726,9 @@
    "id": "t000000034",
    "type": "text",
    "x": 1328,
-   "y": 525.5,
+   "y": 525.75,
    "width": 214,
-   "height": 35.0,
+   "height": 52.5,
    "angle": 0,
    "strokeColor": "#17202e",
    "backgroundColor": "transparent",
@@ -1748,8 +1748,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "deleted > 0 and GC\nenabled?",
-   "originalText": "deleted > 0 and GC\nenabled?",
+   "text": "tags deleted (or\nleftovers), GC on and\nnot left to a schedule?",
+   "originalText": "tags deleted (or\nleftovers), GC on and\nnot left to a schedule?",
    "fontSize": 14,
    "fontFamily": 1,
    "textAlign": "center",
@@ -1762,7 +1762,7 @@
    "id": "r000000035",
    "type": "rectangle",
    "x": 1320,
-   "y": 608,
+   "y": 626,
    "width": 230,
    "height": 62,
    "angle": 0,
@@ -1804,7 +1804,7 @@
    "id": "t000000036",
    "type": "text",
    "x": 1328,
-   "y": 621.5,
+   "y": 639.5,
    "width": 214,
    "height": 35.0,
    "angle": 0,
@@ -1826,8 +1826,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "GC already active? \u2192\nstop",
-   "originalText": "GC already active? \u2192\nstop",
+   "text": "GC active (before or\nafter deletes)? \u2192 stop",
+   "originalText": "GC active (before or\nafter deletes)? \u2192 stop",
    "fontSize": 14,
    "fontFamily": 1,
    "textAlign": "center",
@@ -1840,9 +1840,9 @@
    "id": "r000000037",
    "type": "rectangle",
    "x": 1320,
-   "y": 704,
+   "y": 722,
    "width": 230,
-   "height": 62,
+   "height": 80,
    "angle": 0,
    "strokeColor": "#3a5f8a",
    "backgroundColor": "#eaf0f6",
@@ -1882,9 +1882,9 @@
    "id": "t000000038",
    "type": "text",
    "x": 1328,
-   "y": 717.5,
+   "y": 735.75,
    "width": 214,
-   "height": 35.0,
+   "height": 52.5,
    "angle": 0,
    "strokeColor": "#17202e",
    "backgroundColor": "transparent",
@@ -1904,8 +1904,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "WaitForQuietPeriod (no\npushes for wait_period)",
-   "originalText": "WaitForQuietPeriod (no\npushes for wait_period)",
+   "text": "WaitForQuietPeriod\n(new push \u2192 done,\nno GC)",
+   "originalText": "WaitForQuietPeriod\n(new push \u2192 done,\nno GC)",
    "fontSize": 14,
    "fontFamily": 1,
    "textAlign": "center",
@@ -1918,7 +1918,7 @@
    "id": "r000000039",
    "type": "rectangle",
    "x": 1320,
-   "y": 800,
+   "y": 836,
    "width": 230,
    "height": 62,
    "angle": 0,
@@ -1956,7 +1956,7 @@
    "id": "t000000040",
    "type": "text",
    "x": 1328,
-   "y": 813.5,
+   "y": 849.5,
    "width": 214,
    "height": 35.0,
    "angle": 0,
@@ -2538,9 +2538,9 @@
    "id": "a000000052",
    "type": "arrow",
    "x": 910,
-   "y": 456.0,
+   "y": 465.0,
    "width": 90,
-   "height": 9.0,
+   "height": 18.0,
    "angle": 0,
    "strokeColor": "#5c6773",
    "backgroundColor": "transparent",
@@ -2569,7 +2569,7 @@
     ],
     [
      90,
-     -9.0
+     -18.0
     ]
    ],
    "lastCommittedPoint": null,
@@ -2774,7 +2774,7 @@
    "x": 1230,
    "y": 543.0,
    "width": 90,
-   "height": 0.0,
+   "height": 9.0,
    "angle": 0,
    "strokeColor": "#5c6773",
    "backgroundColor": "transparent",
@@ -2803,7 +2803,7 @@
     ],
     [
      90,
-     0.0
+     9.0
     ]
    ],
    "lastCommittedPoint": null,
@@ -2824,7 +2824,7 @@
    "id": "a000000058",
    "type": "arrow",
    "x": 1435.0,
-   "y": 574,
+   "y": 592,
    "width": 0.0,
    "height": 34,
    "angle": 0,
@@ -2876,7 +2876,7 @@
    "id": "t000000059",
    "type": "text",
    "x": 1441.0,
-   "y": 584.0,
+   "y": 602.0,
    "width": 18.150000000000002,
    "height": 13.75,
    "angle": 0,
@@ -2912,7 +2912,7 @@
    "id": "a000000060",
    "type": "arrow",
    "x": 1435.0,
-   "y": 670,
+   "y": 688,
    "width": 0.0,
    "height": 34,
    "angle": 0,
@@ -2964,7 +2964,7 @@
    "id": "a000000061",
    "type": "arrow",
    "x": 1435.0,
-   "y": 766,
+   "y": 802,
    "width": 0.0,
    "height": 34,
    "angle": 0,
@@ -3016,7 +3016,7 @@
    "id": "t000000062",
    "type": "text",
    "x": 40,
-   "y": 904,
+   "y": 940,
    "width": 587.4000000000001,
    "height": 15.0,
    "angle": 0,
@@ -3052,7 +3052,7 @@
    "id": "t000000063",
    "type": "text",
    "x": 40,
-   "y": 926,
+   "y": 962,
    "width": 660.0,
    "height": 15.0,
    "angle": 0,
@@ -3088,7 +3088,7 @@
    "id": "t000000064",
    "type": "text",
    "x": 40,
-   "y": 948,
+   "y": 984,
    "width": 488.40000000000003,
    "height": 15.0,
    "angle": 0,
@@ -3124,8 +3124,8 @@
    "id": "t000000065",
    "type": "text",
    "x": 40,
-   "y": 970,
-   "width": 547.8000000000001,
+   "y": 1006,
+   "width": 706.2,
    "height": 15.0,
    "angle": 0,
    "strokeColor": "#5c6773",
@@ -3146,8 +3146,8 @@
    "updated": 1,
    "link": null,
    "locked": false,
-   "text": "\u2022 GC runs only after a run that deleted something: it makes the registry read-only.",
-   "originalText": "\u2022 GC runs only after a run that deleted something: it makes the registry read-only.",
+   "text": "\u2022 GC makes the registry read-only, so it runs only when there is something to collect and pushes are quiet.",
+   "originalText": "\u2022 GC makes the registry read-only, so it runs only when there is something to collect and pushes are quiet.",
    "fontSize": 12,
    "fontFamily": 1,
    "textAlign": "left",

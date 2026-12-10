@@ -50,7 +50,7 @@
      "meta": {
       "Source": "`manager/images.go` \u00b7 `manager/kubernetes.go` \u00b7 `manager/apps.go` \u00b7 `manager/index.go`",
       "Branch": "develop",
-      "Entry": "`CollectInUse` (`index.go:64`)"
+      "Entry": "`CollectInUse` (`index.go:65`)"
      },
      "summary": "Pins, DOKS clusters (short-lived credentials, seven workload kinds, running digests) and App Platform apps (live deployments, pushed digests, rollback history) feed one set keyed by tag, digest and whole repository.",
      "sections": [
@@ -90,21 +90,21 @@
          "who": "no I/O",
          "body": "Each pin becomes a digest, a tag, or a whole-repository entry. `where` is `pinned` or `pinned (<note>)`.",
          "facts": {
-          "Code": "`index.go:66-78`"
+          "Code": "`index.go:67-79`"
          }
         },
         {
          "title": "Each cluster",
          "body": "`CollectClusterImages`. An error returns `checking cluster <name>: \u2026` and the caller deletes nothing. Prints how many references the cluster added.",
          "facts": {
-          "Code": "`index.go:80-86` \u00b7 `kubernetes.go:261`"
+          "Code": "`index.go:81-87` \u00b7 `kubernetes.go:261`"
          }
         },
         {
          "title": "Each app",
          "body": "`CollectAppImages`, with the same error handling.",
          "facts": {
-          "Code": "`index.go:87-93` \u00b7 `apps.go:98`"
+          "Code": "`index.go:88-94` \u00b7 `apps.go:98`"
          }
         }
        ]

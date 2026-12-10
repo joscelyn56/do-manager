@@ -84,7 +84,7 @@ DigitalOcean. A full reference to another registry is rejected.
 
 ## Adding a source
 
-New sources go into `CollectInUse` (`manager/index.go:64`). The rules:
+New sources go into `CollectInUse` (`manager/index.go:65`). The rules:
 
 - Return an **error** if the source can't be read completely. Never a partial set.
 - Record **digests** whenever the platform exposes what is actually running.

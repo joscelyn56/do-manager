@@ -4,7 +4,7 @@ Before a run deletes anything it asks every configured **source** — pinned ima
 
 - **Source:** `manager/images.go` · `manager/kubernetes.go` · `manager/apps.go` · `manager/index.go`
 - **Branch:** develop
-- **Entry:** `CollectInUse` (`index.go:64`)
+- **Entry:** `CollectInUse` (`index.go:65`)
 
 **Diagram:** [in-use-detection.excalidraw](in-use-detection.excalidraw) (open at excalidraw.com) · **Styled page:** [in-use-detection.html](in-use-detection.html)
 
@@ -28,19 +28,19 @@ Before a run deletes anything it asks every configured **source** — pinned ima
 
 Each pin becomes a digest, a tag, or a whole-repository entry. `where` is `pinned` or `pinned (<note>)`.
 
-- **Code:** `index.go:66-78`
+- **Code:** `index.go:67-79`
 
 ### 2 · Each cluster
 
 `CollectClusterImages`. An error returns `checking cluster <name>: …` and the caller deletes nothing. Prints how many references the cluster added.
 
-- **Code:** `index.go:80-86` · `kubernetes.go:261`
+- **Code:** `index.go:81-87` · `kubernetes.go:261`
 
 ### 3 · Each app
 
 `CollectAppImages`, with the same error handling.
 
-- **Code:** `index.go:87-93` · `apps.go:98`
+- **Code:** `index.go:88-94` · `apps.go:98`
 
 ---
 

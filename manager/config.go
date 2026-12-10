@@ -52,6 +52,8 @@ type CleanupConfig struct {
 	// AllowWithoutSources lets a run delete tags when no cluster, app or pinned
 	// image is configured. Off by default, so a missing config can't wipe images.
 	AllowWithoutSources bool `yaml:"allow_without_sources,omitempty"`
+	// Repositories limits every cleanup to these repositories. Empty cleans all of them.
+	Repositories []string `yaml:"repositories,omitempty"`
 }
 
 // Sources are the places checked for images that are in use.
@@ -101,6 +103,8 @@ type Schedule struct {
 	PercentageThreshold *int   `yaml:"percentage_threshold,omitempty"`
 	GarbageCollection   *bool  `yaml:"garbage_collection,omitempty"`
 	DryRun              bool   `yaml:"dry_run,omitempty"`
+	// Repositories limits this schedule to these repositories, instead of cleanup.repositories.
+	Repositories []string `yaml:"repositories,omitempty"`
 }
 
 // RunSettings are the resolved settings for one cleanup run.
@@ -113,6 +117,12 @@ type RunSettings struct {
 	AppDeploymentHistory int
 	AllowWithoutSources  bool
 	DryRun               bool
+	// Scheduled marks a run that uses a schedule's settings.
+	Scheduled bool
+	// DeferGarbageCollection leaves garbage collection to a configured schedule.
+	DeferGarbageCollection bool
+	// Repositories are the only repositories the run may delete tags from. Empty means all of them.
+	Repositories []string
 }
 
 // NewConfig returns a config for registry with the default cleanup settings.
@@ -206,6 +216,11 @@ func (c *Config) Validate() error {
 	if c.Cleanup.WaitPeriod < 0 {
 		errs = append(errs, errors.New("cleanup.wait_period cannot be negative"))
 	}
+	for _, r := range c.Cleanup.Repositories {
+		if strings.TrimSpace(r) == "" {
+			errs = append(errs, errors.New("cleanup.repositories: a repository name is empty"))
+		}
+	}
 	seen := map[string]bool{}
 	for _, cl := range c.Sources.Clusters {
 		if cl.Name == "" {
@@ -241,6 +256,11 @@ func (c *Config) Validate() error {
 		}
 		if s.PercentageThreshold != nil && (*s.PercentageThreshold < 0 || *s.PercentageThreshold > 100) {
 			errs = append(errs, fmt.Errorf("schedule %q: percentage_threshold must be between 0 and 100", s.Name))
+		}
+		for _, r := range s.Repositories {
+			if strings.TrimSpace(r) == "" {
+				errs = append(errs, fmt.Errorf("schedule %q: a repository name is empty", s.Name))
+			}
 		}
 	}
 	return errors.Join(errs...)
@@ -283,8 +303,12 @@ func (c *Config) Settings(s *Schedule) RunSettings {
 		KeepRollbackHistory:  c.Cleanup.KeepRollbackHistory,
 		AppDeploymentHistory: c.Cleanup.AppDeploymentHistory,
 		AllowWithoutSources:  c.Cleanup.AllowWithoutSources,
+		Repositories:         c.Cleanup.Repositories,
 	}
-	if s != nil {
+	if s == nil {
+		r.DeferGarbageCollection = c.scheduleCollectsGarbage()
+	} else {
+		r.Scheduled = true
 		if s.KeepLatest != nil {
 			r.KeepLatest = *s.KeepLatest
 		}
@@ -295,8 +319,21 @@ func (c *Config) Settings(s *Schedule) RunSettings {
 			r.GarbageCollection = *s.GarbageCollection
 		}
 		r.DryRun = s.DryRun
+		if len(s.Repositories) > 0 {
+			r.Repositories = s.Repositories
+		}
 	}
 	return r
+}
+
+// scheduleCollectsGarbage reports whether any schedule starts garbage collection.
+func (c *Config) scheduleCollectsGarbage() bool {
+	for i := range c.Schedules {
+		if st := c.Settings(&c.Schedules[i]); st.GarbageCollection && !st.DryRun {
+			return true
+		}
+	}
+	return false
 }
 
 // Token reads the API token from the environment variable the config names.

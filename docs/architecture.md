@@ -21,12 +21,12 @@ flowchart LR
 
 | Entry | How it's configured | Notes |
 | --- | --- | --- |
-| `go run main.go` (no args) | `DIGITALOCEAN_TOKEN`, `REGISTRY`, `MAX_IMAGE_COUNT`, `PERCENTAGE_THRESHOLD`, `WAIT_PERIOD`, `CLEANUP_ENABLED` | Original interface; builds settings then calls `RunContainerManager` (`main.go:74`) |
-| `clean_registry -token … -registry …` | Flags | Legacy interface, detected when the first argument starts with `-` (`cli/cli.go:70`) |
+| `go run main.go` (no args) | `DIGITALOCEAN_TOKEN`, `REGISTRY`, `MAX_IMAGE_COUNT`, `PERCENTAGE_THRESHOLD`, `WAIT_PERIOD`, `CLEANUP_ENABLED`, `REPOSITORIES` | Original interface; builds settings then calls `RunContainerManager` (`main.go:83`) |
+| `clean_registry -token … -registry …` | Flags | Legacy interface, detected when the first argument starts with `-` (`cli/cli.go:74`) |
 | `clean_registry run` | `do-manager.yaml` + `$DIGITALOCEAN_TOKEN` | The current interface |
 | `clean_registry daemon` | `do-manager.yaml` schedules | Long-running; see [Scheduling](scheduling.md) |
 
-`RunContainerManager` (`manager/index.go:241`) keeps the legacy entries working: it builds a config from the
+`RunContainerManager` (`manager/index.go:288`) keeps the legacy entries working: it builds a config from the
 arguments, **adds the sources of `do-manager.yaml` if that file exists**, and otherwise allows a run without
 sources after printing a warning (the old count-only behaviour).
 
@@ -44,7 +44,7 @@ sources after printing a warning (the old count-only behaviour).
 | `types.go` | `RegistryManager` (godo client + registry + settings), `Repository`, `RepositoryTag` |
 
 `RegistryManager` is a value type wrapping a `*godo.Client`. It's built by `Initialize`, which calls the package
-variable `newGodoClient` (`manager.go:15`). Tests replace that variable to point at a fake API.
+variable `newGodoClient` (`manager.go:16`). Tests replace that variable to point at a fake API.
 
 ## The cleanup spine
 

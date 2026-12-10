@@ -107,3 +107,63 @@ func TestRunNeedsToken(t *testing.T) {
 		t.Errorf("err = %v", err)
 	}
 }
+
+func TestRepoFlag(t *testing.T) {
+	t.Setenv("DIGITALOCEAN_TOKEN", "")
+	cfgPath := filepath.Join(t.TempDir(), "c.yaml")
+	c := "--config=" + cfgPath
+	runCLI(t, "init", "--registry", "reg", c)
+
+	out, err := runCLI(t, "schedule", "add", "api-only", "--cron", "@daily", "--repo", "api",
+		"--repo", "registry.digitalocean.com/reg/team/web", "--repo", "api", c)
+	if err != nil || !strings.Contains(out, "only api, team/web") {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	cfg, _ := manager.LoadConfig(cfgPath)
+	if s, _ := cfg.FindSchedule("api-only"); strings.Join(s.Repositories, ",") != "api,team/web" {
+		t.Errorf("repositories = %v", s.Repositories)
+	}
+	if out, _ := runCLI(t, "schedule", "list", c); !strings.Contains(out, "only api, team/web, keep 3") {
+		t.Errorf("schedule list:\n%s", out)
+	}
+
+	// Each of these could otherwise clean more than was meant.
+	for args, want := range map[string]string{
+		"--repo=":       "name is empty",
+		"--repo=api:v1": "without a tag",
+		"--repo=api,":   "name is empty",
+		"--repo=registry.digitalocean.com/other/api": "not in registry",
+		"api": "use --repo api",
+	} {
+		if _, err := runCLI(t, "run", args, c); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("run %s: err = %v, want %q", args, err, want)
+		}
+	}
+	if _, err := runCLI(t, "run", "--repo", "api", c); err == nil || !strings.Contains(err.Error(), "DIGITALOCEAN_TOKEN") {
+		t.Errorf("a valid --repo should get as far as the token check, got %v", err)
+	}
+
+	p2 := filepath.Join(t.TempDir(), "c2.yaml")
+	c2 := "--config=" + p2
+	runCLI(t, "init", "--registry", "reg", "--repo", "api", c2)
+	cfg, err = manager.LoadConfig(p2)
+	if err != nil || strings.Join(cfg.Cleanup.Repositories, ",") != "api" {
+		t.Errorf("init --repo: %+v, %v", cfg, err)
+	}
+	if out, _ := runCLI(t, "schedule", "add", "s", "--cron", "@daily", c2); !strings.Contains(out, "cleaning only api") {
+		t.Errorf("a schedule should inherit cleanup.repositories:\n%s", out)
+	}
+}
+
+func TestLegacyRepoFlag(t *testing.T) {
+	for _, extra := range [][]string{{"-repo="}, {"-repo=api:v1"}, {"-cleanup", "false", "-repo", "api"}} {
+		// Must fail before any API call: each could otherwise clean more than was meant.
+		if _, err := runCLI(t, append([]string{"-token=t", "-registry=reg"}, extra...)...); err == nil {
+			t.Errorf("%v was accepted", extra)
+		}
+	}
+	got, err := ParseRepos("reg", []string{"api, team/web", "api"})
+	if err != nil || strings.Join(got, "|") != "api|team/web" {
+		t.Errorf("ParseRepos = %v, %v", got, err)
+	}
+}

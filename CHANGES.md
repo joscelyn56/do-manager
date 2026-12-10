@@ -1,5 +1,47 @@
 # DO Manager Changelog
 
+## Phase 16 — A push cancels the garbage-collection wait; schedules own garbage collection
+
+- **A push during the wait kept the run alive, waiting for quiet again.** It now ends the wait: no GC, and the run
+  succeeds, since the run that push leads to will start GC. Only pushes after the wait began count, compared by
+  the registry's own clock; the wait is now always the full `wait_period`.
+- **With a schedule that collects, other runs only delete tags** (`RunSettings.DeferGarbageCollection`); `run --gc`
+  overrides. Schedules that are dry runs or have GC off don't count, nor do another registry's.
+- **Scheduled runs also collect leftovers.** A schedule usually finds nothing to delete after other runs have, so
+  it would never have collected. It now does when untagged manifests exist and no GC started in 20 hours.
+- **Docs:** README, AGENTS.md, `cleanup`, `cli`, `configuration`, `deployment`, `scheduling`; flows 01–03.
+  **Tests:** `TestQuietPeriodStopsOnNewPush`, `TestGarbageCollectionIsLeftToASchedule`,
+  `TestScheduledRunCollectsLeftovers`. **Files:** `manager/index.go`, `manager/manager.go`,
+  `manager/config.go`, `cli/cli.go`.
+
+## Phase 15 — Repository selection in manual runs; delete only when garbage collection is active
+
+- **The original interface couldn't pick repositories.** Added `-repo`, `REPOSITORIES` (env-driven `main.go`) and a
+  seventh `run.sh` argument; each replaces `cleanup.repositories`. Blank values are errors.
+- **A run could start GC right after one it overlapped had ended**, and treated any API error as "no GC active". It
+  now checks before deleting and only deletes if one is running, and starts one only on a clear "none" (404).
+- **`garbage_collection: false` in the config file was ignored by the original interface**; it now applies. Use it
+  with DigitalOcean's automatic garbage collection, which the API doesn't report and so can't be detected.
+- **Docs:** README, `.env.sample`, AGENTS.md, `cleanup`, `cli`, `configuration`, `architecture`; flows 01–03.
+  **Tests:** `TestLegacyRepoFlag`, `TestRunContainerManagerHonours…`,
+  `TestRunCleanupDeletesOnlyWhenGarbageCollectionMayBeActive`. **Files:** `manager/index.go`,
+  `manager/manager.go`, `cli/cli.go`, `main.go`, `scripts/run.sh`.
+
+## Phase 14 — Clean only chosen repositories
+
+- **Every cleanup covered the whole registry**, so one image's tags couldn't be cleared on their own. `run` and
+  `schedule add` now take `--repo REPO` (repeatable). In the config file, `cleanup.repositories` (set by
+  `init --repo`) limits every run, legacy entries included, and a schedule's `repositories` replaces it. With
+  none set, all repositories are cleaned as before.
+- **Same safety rules:** all sources are still read and the run fails closed; the threshold still uses
+  registry-wide usage. An unknown repository stops the run before deleting; a blank `--repo`, a tag or digest in
+  it, and a bare argument (`run my-api`, previously ignored and so a full cleanup) are errors.
+- `schedule list` and `schedule add` print which repositories are cleaned.
+- **Docs:** `cleanup`, `cli`, `configuration`, `scheduling`, README, AGENTS.md; flows 01–03 (line references, and
+  the filter in 01 and 03). **Tests:** `TestRunCleanupOnlyNamedRepositories`, `…UnknownRepositoryDeletesNothing`,
+  `…NamedRepositoryStillFailsClosed`, `TestRepoFlag`, `TestCleanupRepositories`, `TestRunContainerManagerHonoursConfiguredRepositories`, config round trip and validation. **Files:**
+  `manager/index.go`, `manager/config.go`, `cli/cli.go`.
+
 ## Phase 13 — Go 1.27.5 security update
 
 - **The build pinned Go 1.23.4, which no longer gets security fixes**: `govulncheck` found 43 known standard-library

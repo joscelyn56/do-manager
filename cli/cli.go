@@ -21,7 +21,9 @@ import (
 const usage = `Usage: clean_registry <command> [flags]
 
 Set up:
-  init --registry NAME             create the config file
+  init --registry NAME [--repo REPO]...
+                                   create the config file; --repo limits cleanups to
+                                   that repository (cleanup.repositories)
   cluster add NAME [--namespace NS]...
                                    check a DigitalOcean Kubernetes cluster for images in use
   cluster remove NAME | cluster list
@@ -33,21 +35,23 @@ Set up:
   pin remove REF | pin list
 
 Schedule:
-  schedule add NAME --cron EXPR [--keep N] [--threshold P] [--gc=false] [--dry-run]
+  schedule add NAME --cron EXPR [--repo REPO]... [--keep N] [--threshold P] [--gc=false] [--dry-run]
                                    EXPR is 5-field cron ("0 3 * * *"), @daily, @every 6h,
                                    optionally prefixed with CRON_TZ=Europe/London
   schedule remove NAME | schedule list
   daemon                           run the schedules until stopped
 
 Clean:
-  run [--dry-run] [--schedule NAME] [--keep N] [--threshold P] [--gc=false]
-                                   clean once now
+  run [--repo REPO]... [--dry-run] [--schedule NAME] [--keep N] [--threshold P] [--gc=false]
+                                   clean once now; --repo cleans only that repository
+                                   (repeatable; default: cleanup.repositories, else all)
   in-use                           list the images in use and where
 
 Every command takes --config PATH (default: $DO_MANAGER_CONFIG, else do-manager.yaml).
 The API token is read from $DIGITALOCEAN_TOKEN, or the variable named by token_env.
 
-The original flags (-token -registry -count -percentage -wait -cleanup) still work.
+The original flags (-token -registry -count -percentage -wait -cleanup) still work,
+and also take -repo.
 `
 
 // Main runs the command line and returns the process exit code.
@@ -145,6 +149,8 @@ func cmdInit(args []string, out io.Writer) error {
 	keep := fs.Int("keep", 3, "newest tags to keep in every repository")
 	threshold := fs.Int("threshold", 0, "percent of included storage used before tags are deleted (0: always)")
 	force := fs.Bool("force", false, "overwrite an existing config file")
+	var repoFlags stringList
+	fs.Var(&repoFlags, "repo", "only ever clean this repository (repeatable; default: all)")
 	pos, err := parse(fs, args)
 	if err != nil {
 		return err
@@ -156,7 +162,12 @@ func cmdInit(args []string, out io.Writer) error {
 	if _, err := os.Stat(path); err == nil && !*force {
 		return fmt.Errorf("%s already exists (use --force to overwrite)", path)
 	}
+	repos, err := ParseRepos(*registry, repoFlags)
+	if err != nil {
+		return err
+	}
 	cfg := manager.NewConfig(*registry)
+	cfg.Cleanup.Repositories = repos
 	cfg.Cleanup.KeepLatest = *keep
 	cfg.Cleanup.PercentageThreshold = *threshold
 	cfg.Cleanup.WaitPeriod = 10 * time.Minute
@@ -167,17 +178,61 @@ func cmdInit(args []string, out io.Writer) error {
 	return nil
 }
 
+// ParseRepos reads --repo values: repository names or full registry.digitalocean.com
+// references, optionally several in one value separated by commas. Blank values are refused, so that --repo "$UNSET" can't clean every repository.
+func ParseRepos(registry string, values []string) ([]string, error) {
+	if len(values) == 0 {
+		return nil, nil
+	}
+	var repos []string
+	for _, v := range strings.Split(strings.Join(values, ","), ",") {
+		p, err := parsePin(registry, strings.TrimSpace(v))
+		if err != nil {
+			return nil, err
+		}
+		if p.Repository == "" {
+			return nil, errors.New("a repository name is empty")
+		}
+		if p.Tag != "" || p.Digest != "" {
+			return nil, fmt.Errorf("give a repository without a tag or digest: use %q instead of %q", p.Repository, v)
+		}
+		if !slices.Contains(repos, p.Repository) {
+			repos = append(repos, p.Repository)
+		}
+	}
+	return repos, nil
+}
+
+// repoScope describes which repositories a run cleans.
+func repoScope(repos []string) string {
+	if len(repos) == 0 {
+		return "all repositories"
+	}
+	return "only " + strings.Join(repos, ", ")
+}
+
 func cmdRun(args []string, out io.Writer) error {
 	fs, config := newFlags("run")
+	var repoFlags stringList
+	fs.Var(&repoFlags, "repo", "only clean this repository (repeatable; default: cleanup.repositories, else all)")
 	dryRun := fs.Bool("dry-run", false, "show what would be deleted without deleting")
 	schedule := fs.String("schedule", "", "use the settings of this schedule")
 	keep := fs.Int("keep", 0, "newest tags to keep in every repository")
 	threshold := fs.Int("threshold", 0, "percent of included storage used before tags are deleted")
-	gc := fs.Bool("gc", true, "start garbage collection after deleting")
-	if _, err := parse(fs, args); err != nil {
+	gc := fs.Bool("gc", true, "start garbage collection after deleting (default: cleanup.garbage_collection, or left to a schedule if there is one; --gc starts it regardless)")
+	pos, err := parse(fs, args)
+	if err != nil {
 		return err
 	}
+	// `run api` must not be read as "clean everything".
+	if len(pos) > 0 {
+		return fmt.Errorf("unexpected argument %q: to clean only one repository, use --repo %s", pos[0], pos[0])
+	}
 	cfg, _, err := load(*config)
+	if err != nil {
+		return err
+	}
+	repos, err := ParseRepos(cfg.Registry, repoFlags)
 	if err != nil {
 		return err
 	}
@@ -198,8 +253,14 @@ func cmdRun(args []string, out io.Writer) error {
 			settings.PercentageThreshold = *threshold
 		case "gc":
 			settings.GarbageCollection = *gc
+			// Asked for by name, so don't leave it to a schedule.
+			if *gc {
+				settings.DeferGarbageCollection = false
+			}
 		case "dry-run":
 			settings.DryRun = *dryRun
+		case "repo":
+			settings.Repositories = repos
 		}
 	})
 	token, err := cfg.Token()
@@ -488,6 +549,8 @@ func cmdSchedule(args []string, out io.Writer) error {
 	threshold := fs.Int("threshold", 0, "percent of included storage used before tags are deleted (default: cleanup.percentage_threshold)")
 	gc := fs.Bool("gc", true, "start garbage collection after deleting (default: cleanup.garbage_collection)")
 	dryRun := fs.Bool("dry-run", false, "only report what would be deleted")
+	var repoFlags stringList
+	fs.Var(&repoFlags, "repo", "only clean this repository (repeatable; default: cleanup.repositories, else all)")
 	pos, err := parse(fs, args[1:])
 	if err != nil {
 		return err
@@ -511,8 +574,8 @@ func cmdSchedule(args []string, out io.Writer) error {
 				next = sched.Next(time.Now()).Format("2006-01-02 15:04 MST")
 			}
 			st := cfg.Settings(s)
-			fmt.Fprintf(w, "%s\t%s\t%s\tkeep %d, threshold %d%%, gc %t, dry-run %t\n",
-				s.Name, s.Cron, next, st.KeepLatest, st.PercentageThreshold, st.GarbageCollection, st.DryRun)
+			fmt.Fprintf(w, "%s\t%s\t%s\t%s, keep %d, threshold %d%%, gc %t, dry-run %t\n",
+				s.Name, s.Cron, next, repoScope(st.Repositories), st.KeepLatest, st.PercentageThreshold, st.GarbageCollection, st.DryRun)
 		}
 		return w.Flush()
 	case "add":
@@ -522,7 +585,11 @@ func cmdSchedule(args []string, out io.Writer) error {
 		if err := manager.ValidateCron(*expr); err != nil {
 			return err
 		}
-		s := manager.Schedule{Name: pos[0], Cron: *expr}
+		repos, err := ParseRepos(cfg.Registry, repoFlags)
+		if err != nil {
+			return err
+		}
+		s := manager.Schedule{Name: pos[0], Cron: *expr, Repositories: repos}
 		fs.Visit(func(f *flag.Flag) {
 			switch f.Name {
 			case "keep":
@@ -546,7 +613,7 @@ func cmdSchedule(args []string, out io.Writer) error {
 		if err := cfg.Save(path); err != nil {
 			return err
 		}
-		fmt.Fprintf(out, "Schedule %s saved (%s). It runs while `daemon` is running; restart it or send it SIGHUP to pick this up.\n", s.Name, s.Cron)
+		fmt.Fprintf(out, "Schedule %s saved (%s), cleaning %s. It runs while `daemon` is running; restart it or send it SIGHUP to pick this up.\n", s.Name, s.Cron, repoScope(cfg.Settings(&s).Repositories))
 		if !cfg.HasSources() && !cfg.Cleanup.AllowWithoutSources {
 			fmt.Fprintln(out, "Note: no clusters, apps or pinned images are configured yet, so runs will refuse to delete anything.")
 		}
@@ -569,7 +636,7 @@ func cmdSchedule(args []string, out io.Writer) error {
 	return fmt.Errorf("unknown schedule command %q", args[0])
 }
 
-// legacy runs the original flag interface: -token -registry -count -percentage -wait -cleanup.
+// legacy runs the original flag interface: -token -registry -count -percentage -wait -cleanup -repo.
 func legacy(args []string) error {
 	fs := flag.NewFlagSet("clean_registry", flag.ContinueOnError)
 	apiToken := fs.String("token", "", "Digitalocean API token")
@@ -578,14 +645,25 @@ func legacy(args []string) error {
 	percentageThreshold := fs.Int("percentage", 50, "Maximum percentage threshold allowed before cleaning can occur")
 	waitPeriod := fs.Int("wait", 10, "Minutes to wait for push activity to settle before triggering garbage collection (0 to disable)")
 	cleanupEnabled := fs.Bool("cleanup", true, "Enable garbage collection step after tag deletion (set to false for high-deployment-rate teams)")
+	var repoFlags stringList
+	fs.Var(&repoFlags, "repo", "Only clean this repository (repeatable or comma-separated; default: cleanup.repositories in the config file, else all)")
 	if err := fs.Parse(args); err != nil {
 		return err
+	}
+	// Flag parsing stops at the first bare word (`-cleanup false -repo api`), which
+	// would drop a later -repo and clean every repository.
+	if slices.ContainsFunc(fs.Args(), func(a string) bool { return strings.HasPrefix(strings.TrimLeft(a, "-"), "repo") }) {
+		return fmt.Errorf("-repo was given after %q, where it is ignored; put it first (and write -cleanup=false with an =)", fs.Arg(0))
 	}
 	if *apiToken == "" || *registryName == "" {
 		fs.PrintDefaults()
 		return errors.New("-token and -registry are required")
 	}
+	repos, err := ParseRepos(*registryName, repoFlags)
+	if err != nil {
+		return err
+	}
 	manager.RunContainerManager(context.Background(), *apiToken, *registryName, *count, *percentageThreshold,
-		time.Duration(*waitPeriod)*time.Minute, *cleanupEnabled)
+		time.Duration(*waitPeriod)*time.Minute, *cleanupEnabled, repos)
 	return nil
 }
