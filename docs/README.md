@@ -25,6 +25,7 @@ few per repository, then starts registry garbage collection. It runs once (CLI, 
 
 ```
 do-manager/
+├── LICENSE                 # MIT
 ├── main.go                 # Env-driven single run; with arguments, hands over to the CLI
 ├── cmd/
 │   └── clean_registry.go   # CLI binary entry point (built as ./clean_registry)

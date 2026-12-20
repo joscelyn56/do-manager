@@ -1,5 +1,10 @@
 # DO Manager Changelog
 
+## Phase 17 — MIT license
+
+- **The repository is public but had no license**, so nobody else had permission to use the code. Added `LICENSE`
+  (MIT) and a License section in the README. No code changes.
+
 ## Phase 16 — A push cancels the garbage-collection wait; schedules own garbage collection
 
 - **A push during the wait kept the run alive, waiting for quiet again.** It now ends the wait: no GC, and the run

@@ -192,3 +192,7 @@ Run go program
 ```bash
 go run clean_registry.go -token {Digitalocean api token} -registry {Digitalocean container registry name} -count {the minimum number of images to be left in your registry} -percentage {the maximum percentage of memory used before cleaning can occur} -wait {minutes to wait for push activity to settle before triggering garbage collection (optional, default 10, 0 to disable)} -cleanup={true|false — optional, default true, set to false to only delete tags, e.g. when DigitalOcean's automatic garbage collection is on} -repo {image (repository) to clean, separate several with commas — optional, leave the flag out to clean every image}
 ```
+
+## License
+
+Released under the [MIT License](LICENSE).
